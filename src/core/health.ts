@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
+import { optimistic } from './queries';
 import type { SyncItem, SyncSource } from './health-sync';
 
 export type HealthProfile = {
@@ -162,7 +163,9 @@ export function useHealthProfile() {
 
 export function useUpdateHealthProfile() {
   const refresh = useRefresh();
+  const qc = useQueryClient();
   return useMutation({
+    ...optimistic<Partial<HealthProfile>, HealthProfile>(qc, { queryKey: ['health', 'profile'], exact: true }, (p, v) => ({ ...p, ...v })),
     meta: {
       success: (v: Partial<HealthProfile>) =>
         v.enabled === true ? 'Health agent turned on' : v.enabled === false ? 'Health agent turned off' : 'Saved',

@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { SkyEffects } from '@/components/sky-effects';
@@ -63,10 +64,17 @@ export function Backdrop() {
       </View>
     );
   }
+  return <PhoneBackdrop sky={sky} />;
+}
+
+function PhoneBackdrop({ sky }: { sky: Sky }) {
+  // Screens kept alive underneath (other tabs, the page you came from) each have a copy:
+  // only the one in front moves, so hidden skies don't keep animating stars and rain.
+  const focused = useIsFocused();
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: sky.base, overflow: 'hidden' }]}>
       {PLACES.map((p, i) => <Glow key={i} color={sky.glows[i]} {...p} />)}
-      <SkyEffects sky={sky} />
+      {focused && <SkyEffects sky={sky} />}
     </View>
   );
 }

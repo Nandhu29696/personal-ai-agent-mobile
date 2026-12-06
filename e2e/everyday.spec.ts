@@ -428,3 +428,21 @@ test('the calendar’s month header fits a narrow phone', async ({ page }) => {
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('on a small desktop window, the email reader keeps a usable width', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the three-pane email layout is the wide one');
+  await page.setViewportSize({ width: 960, height: 800 });
+  await fakeApi(page, {
+    'GET /api/v1/email/overview': () => ({
+      status: 'active', counts: { needs_reply: 0, bills: 0, updates: 0, low_priority: 0, other: 0 },
+      last_sync_at: new Date().toISOString(), last_error: null, ai_enabled: false, sync_interval_minutes: 5,
+    }),
+    'GET /api/v1/email/messages': () => [],
+  });
+  await page.goto('/email');
+  const hint = page.getByText(/Its summary, to-dos and a reply draft appear here/);
+  await expect(hint).toBeVisible();
+  expect((await hint.boundingBox())!.width).toBeGreaterThan(330);
+  await expect(page.getByRole('tab', { name: /Bills/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(960);
+});

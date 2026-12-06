@@ -132,7 +132,9 @@ export function useCalendarSync() {
 
 export function useCalendarSettings() {
   const invalidate = useInvalidate();
+  const qc = useQueryClient();
   return useMutation({
+    ...optimistic<{ sync_to_tasks: boolean }, CalendarData>(qc, { queryKey: ['calendar'] }, (c, v) => ({ ...c, ...v })),
     meta: { success: (v: { sync_to_tasks: boolean }) => (v.sync_to_tasks ? 'Events will appear in your tasks' : 'Events removed from your tasks') },
     mutationFn: (body: { sync_to_tasks: boolean }) => api.put<CalendarData>('/api/v1/calendar/settings', body).then((r) => r.data),
     onSuccess: invalidate,
@@ -271,6 +273,26 @@ function quickSettings<T extends object>(qc: QueryClient, key: readonly unknown[
   };
 }
 
+/**
+ * Show a switch's new value at once (in every cached copy the filter matches) and put the old
+ * one back if the save fails. Saves for the same data run one after another.
+ */
+export function optimistic<V, T>(qc: QueryClient, filter: { queryKey: readonly unknown[]; exact?: boolean },
+  apply: (before: T, v: V) => T) {
+  return {
+    scope: { id: `optimistic:${JSON.stringify(filter.queryKey)}` },
+    onMutate: async (v: V) => {
+      await qc.cancelQueries(filter);
+      const before = qc.getQueriesData<T>(filter);
+      qc.setQueriesData<T>(filter, (old) => (old === undefined ? old : apply(old, v)));
+      return { before };
+    },
+    onError: (_e: Error, _v: V, ctx: { before: [readonly unknown[], T | undefined][] } | undefined) => {
+      ctx?.before.forEach(([key, data]) => qc.setQueryData(key, data));
+    },
+  };
+}
+
 export function useUpdatePreferences() {
   const qc = useQueryClient();
   return useMutation({
@@ -385,6 +407,7 @@ export function useSetClimateWatch() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (enabled: boolean) => api.put<ClimateWatch>('/api/v1/weather/climate-watch', { enabled }).then((r) => r.data),
+    ...optimistic<boolean, ClimateWatch>(qc, { queryKey: ['climate-watch'], exact: true }, (w, enabled) => ({ ...w, enabled })),
     onSuccess: (data) => qc.setQueryData(['climate-watch'], data),
   });
 }
@@ -429,7 +452,10 @@ export function useAddPlace() {
 
 export function useUpdatePlace() {
   const invalidate = useInvalidateWeather();
+  const qc = useQueryClient();
   return useMutation({
+    ...optimistic<{ id: string; alerts_enabled?: boolean }, Place[]>(qc, { queryKey: ['places'], exact: true },
+      (places, { id, ...changes }) => places.map((p) => (p.id === id ? { ...p, ...changes } : p))),
     meta: { success: 'Place updated' },
     mutationFn: ({ id, ...changes }: { id: string; label?: string; alerts_enabled?: boolean; is_primary?: boolean }) =>
       api.patch<Place>(`/api/v1/weather/places/${id}`, changes).then((r) => r.data),
@@ -774,7 +800,9 @@ export function useCreateTrip() {
 
 export function useUpdateTrip(id: string) {
   const setTrip = useSetTrip();
+  const qc = useQueryClient();
   return useMutation({
+    ...optimistic<TripChanges, TripDetail>(qc, { queryKey: ['trip', id], exact: true }, (t, v) => ({ ...t, ...v }) as TripDetail),
     meta: { success: 'Trip updated' },
     mutationFn: (changes: TripChanges) => api.patch<TripDetail>(`/api/v1/travel/trips/${id}`, changes).then((r) => r.data),
     onSuccess: setTrip,
@@ -921,6 +949,8 @@ export function useCreateRule() {
 export function useUpdateRule() {
   const qc = useQueryClient();
   return useMutation({
+    ...optimistic<{ id: string; enabled?: boolean }, Rule[]>(qc, { queryKey: ['rules'], exact: true },
+      (rules, { id, ...changes }) => rules.map((r) => (r.id === id ? { ...r, ...changes } : r))),
     meta: { success: (v: { enabled?: boolean }) => (v.enabled === false ? 'Rule paused' : v.enabled ? 'Rule turned on' : 'Rule updated') },
     mutationFn: ({ id, ...changes }: { id: string; enabled?: boolean }) =>
       api.patch<Rule>(`/api/v1/assistant/rules/${id}`, changes).then((r) => r.data),

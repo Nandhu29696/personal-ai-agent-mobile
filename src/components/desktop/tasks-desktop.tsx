@@ -335,7 +335,8 @@ export function TasksDesktop() {
               const agent = (t.source_agent in AGENTS ? t.source_agent : 'task') as AgentKey;
               const isOpen = open?.id === t.id;
               return (
-                <Pressable key={t.id} onPress={() => openTask(isOpen ? undefined : t.id)}
+                <Pressable key={t.id} onPress={() => openTask(isOpen ? undefined : t.id)} accessibilityRole="button"
+                  accessibilityLabel={isOpen ? `Close ${t.title}` : `Open ${t.title}`} accessibilityState={{ expanded: isOpen }}
                   style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.tr, styles.row,
                     { borderLeftColor: t.priority === 'high' && t.status === 'open' ? colors.danger : 'transparent' },
                     (hovered || isOpen) && styles.rowHover, isOpen && styles.rowOpen]}>

@@ -150,7 +150,12 @@ const NAV: { key: EmailCategory | 'all'; label: string; icon: React.ComponentPro
   { key: 'all', label: 'All mail', icon: 'mail-outline' },
 ];
 
+// Below this the reader would be squeezed to a sliver: the groups go above the list instead.
+const EMAIL_SIDEBAR_MIN = 1180;
+
 function EmailDesktop() {
+  const { width } = useResponsive();
+  const compact = width < EMAIL_SIDEBAR_MIN;
   const params = useLocalSearchParams<{ category?: string; m?: string }>();
   const overview = useEmailOverview();
   const connected = overview.data?.status === 'active';
@@ -176,17 +181,17 @@ function EmailDesktop() {
   return (
     <Screen title="Email" subtitle={`Gmail · ${o?.last_sync_at ? `checked ${formatAgo(o.last_sync_at)}` : 'first sync in progress'}`}
       right={<Chip label={sync.isPending || autoSyncing ? 'Checking…' : 'Check now'} icon="refresh" disabled={sync.isPending || autoSyncing} onPress={() => sync.mutate()} />}>
-      <View style={desk.layout}>
-        <View style={desk.side} accessibilityRole="tablist">
+      <View style={[desk.layout, compact && desk.layoutCompact]}>
+        <View style={[desk.side, compact && desk.sideCompact]} accessibilityRole="tablist">
           {NAV.map((n) => {
             const active = n.key === nav;
             const count = n.key === 'all' ? undefined : o?.counts[n.key];
             return (
               <Pressable key={n.key} accessibilityRole="tab" accessibilityState={{ selected: active }}
                 onPress={() => router.setParams({ category: n.key, m: undefined })}
-                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [desk.sideItem, active && desk.sideActive, hovered && !active && desk.sideHover]}>
+                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [desk.sideItem, compact && desk.sideItemCompact, active && desk.sideActive, hovered && !active && desk.sideHover]}>
                 <Ionicons name={n.icon} size={18} color={active ? PURPLE : colors.body} />
-                <Text style={[desk.sideText, active && { color: colors.fg, fontWeight: '600' }]}>{n.label}</Text>
+                <Text style={[desk.sideText, compact && { flex: 0 }, active && { color: colors.fg, fontWeight: '600' }]}>{n.label}</Text>
                 {count !== undefined && <Text style={desk.sideCount}>{count}</Text>}
               </Pressable>
             );
@@ -194,7 +199,8 @@ function EmailDesktop() {
           {o?.last_error && <Text style={[styles.error, { paddingHorizontal: 14 }]}>Last check failed: {o.last_error}</Text>}
         </View>
 
-        <Card style={desk.list}>
+        <View style={[desk.panes, compact && desk.panesCompact]}>
+        <Card style={[desk.list, compact && desk.listCompact]}>
           <PageTop paged={paged} />
           {messages.isLoading ? (
             <View style={desk.empty}><ActivityIndicator color={PURPLE} /></View>
@@ -246,6 +252,7 @@ function EmailDesktop() {
             </View>
           )}
         </Card>
+        </View>
       </View>
     </Screen>
   );
@@ -353,13 +360,19 @@ const styles = StyleSheet.create({
 
 const desk = StyleSheet.create({
   layout: { flexDirection: 'row', gap: 18, alignItems: 'flex-start' },
+  layoutCompact: { flexDirection: 'column', alignItems: 'stretch', gap: 12 },
+  panes: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 18, alignItems: 'flex-start' },
+  panesCompact: { gap: 14 },
   side: { width: 190, gap: 4 },
+  sideCompact: { width: 'auto', flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  sideItemCompact: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, gap: 8 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.md },
   sideActive: { backgroundColor: colors.surface },
   sideHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
   sideText: { flex: 1, fontSize: 14, color: colors.body },
   sideCount: { fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] },
   list: { width: 360 },
+  listCompact: { width: '38%', minWidth: 280, maxWidth: 360 },
   item: { paddingHorizontal: 16, paddingVertical: 13, gap: 3, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   itemHover: { backgroundColor: colors.bg },
   itemActive: { backgroundColor: AGENTS.email.soft },
@@ -367,7 +380,7 @@ const desk = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PURPLE },
   from: { flex: 1, fontSize: 14, fontWeight: '500', color: colors.fg },
   subject: { fontSize: 13, color: colors.fg },
-  reader: { flex: 1, minHeight: 420 },
+  reader: { flex: 1, minWidth: 0, minHeight: 420 },
   readerSubject: { fontSize: 20, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
   empty: { alignItems: 'center', gap: 6, paddingVertical: 48, paddingHorizontal: 20 },
 });

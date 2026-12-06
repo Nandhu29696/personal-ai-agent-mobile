@@ -35,7 +35,7 @@ export function ChatPanel() {
   if (!mounted) return null;
   return (
     <>
-      {narrow && open && <Pressable accessibilityLabel="Close the assistant" onPress={close} style={styles.scrim} />}
+      {narrow && open && <Pressable accessibilityRole="button" accessibilityLabel="Close the assistant" onPress={close} style={styles.scrim} />}
       <View style={[styles.panel, narrow && styles.panelNarrow, !open && styles.hidden]} accessibilityRole={'dialog' as never}
         aria-label="Assistant" aria-hidden={!open}>
         {/* Keyed by user: another person signing in never sees the last one's chat. */}
