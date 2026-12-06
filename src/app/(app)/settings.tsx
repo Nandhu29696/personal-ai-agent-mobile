@@ -9,9 +9,9 @@ import { VerifyEmailBanner } from '@/components/verify-banner';
 import { errorMessage } from '@/core/api';
 import { confirmAction } from '@/core/confirm';
 import { useAuth } from '@/core/auth-store';
-import { connectGoogle } from '@/core/connect';
+import { connectService } from '@/core/connect';
 import {
-  refreshGoogleData, useAccount, useDisconnect, useEmailExport, useForgetDevice, useIntegrations, useTrustedDevices,
+  refreshConnectedData, useAccount, useDisconnect, useEmailExport, useForgetDevice, useIntegrations, useTrustedDevices,
   type Integration, type TrustedDevice,
 } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
@@ -45,6 +45,25 @@ const META: Record<Integration['service'], {
     idle: 'Sort, summarise and draft replies to your email. Personal AI Agent never sends email.',
     accent: '#65459b', soft: '#eee8f8', access: 'Reads email; drafts only with approval',
   },
+  outlook: {
+    title: 'Outlook', icon: 'mail-open-outline',
+    active: 'Personal AI Agent sorts and summarises your Outlook email and drafts replies. Drafts are saved only when you approve. It never sends.',
+    idle: 'Outlook.com, Hotmail or a work or school Microsoft 365 mailbox: sort, summarise and draft replies. Personal AI Agent never sends email.',
+    accent: '#0f5fa8', soft: '#e3eef9', access: 'Reads email; drafts only with approval',
+  },
+};
+
+const PROVIDER: Record<Integration['provider'], { name: string; icon: IconName; reauth: string; removeAccess: string }> = {
+  google: {
+    name: 'Google', icon: 'logo-google',
+    reauth: 'Google access was revoked or expired. Connect again to keep using it.',
+    removeAccess: 'Personal AI Agent stops reading it. You can connect again at any time.',
+  },
+  microsoft: {
+    name: 'Microsoft', icon: 'logo-microsoft',
+    reauth: 'Microsoft access was revoked or expired. Connect again to keep using it.',
+    removeAccess: 'Personal AI Agent deletes its access and stops reading it. To remove the app from your Microsoft account too, open account.microsoft.com → Privacy → Apps and services.',
+  },
 };
 
 function ServiceConnection({
@@ -57,13 +76,14 @@ function ServiceConnection({
   wide?: boolean;
 }) {
   const meta = META[item.service];
+  const provider = PROVIDER[item.provider] ?? PROVIDER.google;
   const qc = useQueryClient();
   const disconnect = useDisconnect();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageOk, setMessageOk] = useState(false);
   const setupIssue = item.status === 'active' ? item.last_error : null;
-  const accountMismatch = !!item.connected_email && !!ownerEmail
+  const accountMismatch = item.provider === 'google' && !!item.connected_email && !!ownerEmail
     && item.connected_email.toLowerCase() !== ownerEmail.toLowerCase();
   const s = setupIssue
     ? { label: 'Attention', color: colors.warn, bg: colors.warnSoft, dot: colors.warn }
@@ -77,10 +97,10 @@ function ServiceConnection({
     setBusy(true);
     setMessage(null);
     try {
-      const outcome = await connectGoogle(item.service);
+      const outcome = await connectService(item.service);
       setMessage(outcome.message);
       setMessageOk(outcome.ok);
-      await refreshGoogleData(qc);
+      await refreshConnectedData(qc);
     } catch (e) {
       setMessage(errorMessage(e));
       setMessageOk(false);
@@ -97,7 +117,7 @@ function ServiceConnection({
         </View>
         <View style={styles.connectionTitle}>
           <Text style={styles.connectionName}>{meta.title}</Text>
-          <Text style={styles.connectionProvider}>Google account</Text>
+          <Text style={styles.connectionProvider}>{provider.name} account</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: s.bg }]}>
           <View style={[styles.statusDot, { backgroundColor: s.dot }]} />
@@ -108,9 +128,9 @@ function ServiceConnection({
         {item.status === 'active'
           ? meta.active
           : item.status === 'needs_reauth'
-            ? 'Google access was revoked or expired. Connect again to keep using it.'
+            ? provider.reauth
             : item.status === 'not_configured'
-              ? "This server isn't set up for Google connections yet (see the README)."
+              ? `This server isn't set up for ${provider.name} connections yet (see the README).`
               : meta.idle}
       </Text>
       {item.status === 'active' && (
@@ -125,7 +145,7 @@ function ServiceConnection({
           />
           <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.accountLabel, { color: accountMismatch ? colors.warn : meta.accent }]}>
-                {item.connected_email ? `Connected as ${item.connected_email}` : 'Google account not identified'}
+                {item.connected_email ? `Connected as ${item.connected_email}` : `${provider.name} account not identified`}
               </Text>
               {accountMismatch ? (
                 <Text style={[styles.accountDetail, { color: colors.warn }]}>
@@ -133,7 +153,7 @@ function ServiceConnection({
                 </Text>
               ) : !item.connected_email ? (
                 <Text style={styles.accountDetail}>
-                  Reconnect once to identify the Google account.
+                  Reconnect once to identify the {provider.name} account.
                 </Text>
               ) : null}
           </View>
@@ -168,8 +188,8 @@ function ServiceConnection({
             <>
               {(!item.connected_email || accountMismatch) && (
                 <Button
-                  label={busy ? 'Opening Google…' : accountMismatch ? 'Switch account' : 'Verify account'}
-                  icon={busy ? undefined : 'logo-google'}
+                  label={busy ? `Opening ${provider.name}…` : accountMismatch ? 'Switch account' : 'Verify account'}
+                  icon={busy ? undefined : provider.icon}
                   color={meta.accent}
                   disabled={busy || disconnect.isPending}
                   onPress={connect}
@@ -178,13 +198,13 @@ function ServiceConnection({
               <Button label={disconnect.isPending ? 'Disconnecting…' : 'Disconnect'}
                 variant="secondary" icon="link-outline" disabled={disconnect.isPending || busy}
                 onPress={() => confirmAction(`Disconnect ${meta.title}?`,
-                  'Personal AI Agent stops reading it. You can connect again at any time.',
+                  provider.removeAccess,
                   'Disconnect', () => disconnect.mutate(item.service))} />
             </>
           ) : (
               <Button
-                label={busy ? 'Opening Google…' : item.status === 'needs_reauth' ? 'Reconnect' : 'Connect Google'}
-                icon={busy ? undefined : 'logo-google'}
+                label={busy ? `Opening ${provider.name}…` : item.status === 'needs_reauth' ? 'Reconnect' : `Connect ${provider.name}`}
+                icon={busy ? undefined : provider.icon}
                 color={meta.accent}
                 disabled={busy}
                 onPress={connect}
@@ -214,7 +234,7 @@ function ConnectionsList({
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={styles.connectionsIntroTitle}>Your services, connected securely</Text>
           <Text style={text.muted}>
-            Signed in as {ownerEmail ?? 'your account'}. We recommend connecting Google with the same email.
+            Signed in as {ownerEmail ?? 'your account'}. We recommend connecting Google with the same email. Outlook can be a personal or a work account.
           </Text>
         </View>
       </View>

@@ -9,13 +9,14 @@ import { PageTop, Pager, usePaged } from '@/components/pager';
 import { InboxWindow } from '@/components/inbox-window';
 import { Button, Card, Chip, go, LoadError, Pill, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
-import { connectGoogle } from '@/core/connect';
+import { connectService } from '@/core/connect';
 import {
   formatAgo,
-  refreshGoogleData,
+  refreshConnectedData,
   useDraftReply,
   useEmailMessages,
   useEmailOverview,
+  useIntegrations,
   useSaveDraft,
   useAutoSyncEmail,
   useSyncEmail,
@@ -24,6 +25,8 @@ import {
   type Draft,
   type EmailCategory,
   type EmailMessage,
+  type EmailOverview,
+  type MailService,
 } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors, radius } from '@/core/theme';
@@ -39,39 +42,92 @@ const TAGS: Record<EmailCategory, string> = {
   needs_reply: 'Needs reply', bills: 'Bill', updates: 'Update', low_priority: 'Low', other: 'Other',
 };
 
-function ConnectGmail({ reconnect }: { reconnect: boolean }) {
+const MAIL: { service: MailService; name: string; provider: string; icon: 'logo-google' | 'logo-microsoft' }[] = [
+  { service: 'gmail', name: 'Gmail', provider: 'Google', icon: 'logo-google' },
+  { service: 'outlook', name: 'Outlook', provider: 'Microsoft', icon: 'logo-microsoft' },
+];
+const mailName = (service: MailService | undefined) => (service === 'outlook' ? 'Outlook' : 'Gmail');
+
+/** "Gmail · Outlook · checked 2 min ago" */
+function inboxSubtitle(o: EmailOverview | undefined): string {
+  const names = (o?.mailboxes ?? []).filter((m) => m.status === 'active').map((m) => m.name);
+  const when = o?.last_sync_at ? `checked ${formatAgo(o.last_sync_at)}` : 'first sync in progress';
+  return [...(names.length ? names : ['Email']), when].join(' · ');
+}
+
+/** Connect (or reconnect) Gmail or Outlook: a button for each mailbox this server is set up
+ * for that isn't working yet. Until the list of connections loads, the first-time card offers
+ * both, and a working inbox offers none. */
+function MailboxButtons({ compact = false }: { compact?: boolean }) {
   const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  const integrations = useIntegrations();
+  const [busy, setBusy] = useState<MailService | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const connect = async () => {
-    setBusy(true);
+  const status = (service: MailService) => integrations.data?.find((i) => i.service === service)?.status;
+  const shown = MAIL.filter((m) => {
+    const st = status(m.service);
+    return st ? st === 'not_connected' || st === 'needs_reauth' : !compact;
+  });
+  const connect = async (service: MailService) => {
+    setBusy(service);
     try {
-      const outcome = await connectGoogle('gmail');
+      const outcome = await connectService(service);
       setMessage(outcome.ok ? 'Connected. Your recent email is being sorted…' : outcome.message);
-      await refreshGoogleData(qc);
+      await refreshConnectedData(qc);
     } catch (e) {
       setMessage(errorMessage(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+  if (!shown.length && !message) return null;
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={[styles.actions, { flexWrap: 'wrap', marginTop: 0 }]}>
+        {shown.map((m) => {
+          const reconnect = status(m.service) === 'needs_reauth';
+          return (
+            <Button key={m.service} icon={m.icon} color={PURPLE} variant={compact && !reconnect ? 'secondary' : undefined}
+              label={busy === m.service ? `Opening ${m.provider}…` : `${reconnect ? 'Reconnect' : compact ? 'Add' : 'Connect'} ${m.name}`}
+              disabled={!!busy} onPress={() => void connect(m.service)} />
+          );
+        })}
+      </View>
+      {message && <Text style={text.muted}>{message}</Text>}
+    </View>
+  );
+}
+
+function ConnectMailbox({ overview }: { overview: EmailOverview | undefined }) {
+  const reconnect = overview?.status === 'needs_reauth';
   return (
     <Card style={{ padding: 16, gap: 10 }}>
       <Ionicons name="mail-outline" size={28} color={PURPLE} />
-      <Text style={text.strong}>{reconnect ? 'Reconnect Gmail' : 'Connect Gmail'}</Text>
+      <Text style={text.strong}>{reconnect ? 'Reconnect your email' : 'Connect your email'}</Text>
       <Text style={text.body}>
-        Personal AI Agent reads your last 14 days of email, sorts it, summarises threads and drafts replies.
-        It saves drafts only when you approve, and it never sends email.
+        Gmail, Outlook.com or a work Microsoft 365 mailbox. Personal AI Agent reads your recent email, sorts it,
+        summarises threads and drafts replies. It saves drafts only when you approve, and it never sends email.
       </Text>
-      {message && <Text style={text.muted}>{message}</Text>}
-      <View style={{ flexDirection: 'row' }}>
-        <Button label={busy ? 'Opening Google…' : reconnect ? 'Reconnect' : 'Connect Gmail'} icon="logo-google" color={PURPLE} disabled={busy} onPress={connect} />
-      </View>
+      <MailboxButtons />
     </Card>
   );
 }
 
+/** While one mailbox works: say which other one needs reconnecting, or offer to add it. */
+function MailboxNotice({ overview }: { overview: EmailOverview | undefined }) {
+  const broken = (overview?.mailboxes ?? []).filter((m) => m.status === 'needs_reauth');
+  return (
+    <View style={{ gap: 6 }}>
+      {broken.map((m) => (
+        <Text key={m.service} style={styles.error}>{m.name} needs reconnecting: its access was revoked or expired.</Text>
+      ))}
+      <MailboxButtons compact />
+    </View>
+  );
+}
+
 function ThreadPanel({ message, aiEnabled }: { message: EmailMessage; aiEnabled: boolean }) {
+  const where = mailName(message.source);
   const summary = useThreadSummary(message.thread_id);
   const makeTasks = useTasksFromThread();
   const draftReply = useDraftReply();
@@ -105,7 +161,7 @@ function ThreadPanel({ message, aiEnabled }: { message: EmailMessage; aiEnabled:
         <Pressable accessibilityRole="link" hitSlop={8} onPress={go('/approvals')}><Text style={styles.ok}>Sent {makeTasks.data.length} task(s) for your approval ›</Text></Pressable>
       ) : null}
       {saveDraft.isSuccess ? (
-        <Pressable accessibilityRole="link" hitSlop={8} onPress={go('/approvals')}><Text style={styles.ok}>Draft sent for your approval. Once approved it’s saved in Gmail Drafts ›</Text></Pressable>
+        <Pressable accessibilityRole="link" hitSlop={8} onPress={go('/approvals')}><Text style={styles.ok}>Draft sent for your approval. Once approved it’s saved in {where} Drafts ›</Text></Pressable>
       ) : null}
       {(makeTasks.isError || draftReply.isError || saveDraft.isError) && (
         <Text style={styles.error}>{errorMessage(makeTasks.error ?? draftReply.error ?? saveDraft.error)}</Text>
@@ -117,7 +173,7 @@ function ThreadPanel({ message, aiEnabled }: { message: EmailMessage; aiEnabled:
           <TextInput value={draft.body} onChangeText={(body) => setDraft({ ...draft, body })} multiline
             style={styles.draft} accessibilityLabel="Reply draft" textAlignVertical="top" />
           <View style={styles.actions}>
-            <Button label="Save to Gmail drafts" color={PURPLE} disabled={saveDraft.isPending || !draft.body.trim()}
+            <Button label={`Save to ${where} drafts`} color={PURPLE} disabled={saveDraft.isPending || !draft.body.trim()}
               onPress={() => saveDraft.mutate(draft)} />
             <Button label="Discard" variant="secondary" onPress={() => setDraft(null)} />
           </View>
@@ -168,19 +224,20 @@ function EmailDesktop() {
   const list = messages.data ?? [];
   const open = list.find((m) => m.gmail_id === params.m) ?? null;
   const paged = usePaged(list, undefined, nav);
+  const several = (o?.mailboxes?.length ?? 0) > 1;
 
   if (overview.isLoading || !connected) {
     return (
       <Screen title="Email" subtitle="Email Agent">
         {overview.isLoading ? <ActivityIndicator color={PURPLE} />
           : overview.isError ? <Text style={styles.error}>{errorMessage(overview.error)}</Text>
-          : <View style={{ maxWidth: 560 }}><ConnectGmail reconnect={o?.status === 'needs_reauth'} /></View>}
+          : <View style={{ maxWidth: 560 }}><ConnectMailbox overview={o} /></View>}
       </Screen>
     );
   }
 
   return (
-    <Screen title="Email" subtitle={`Gmail · ${o?.last_sync_at ? `checked ${formatAgo(o.last_sync_at)}` : 'first sync in progress'}`}
+    <Screen title="Email" subtitle={inboxSubtitle(o)}
       right={<Chip label={sync.isPending || autoSyncing ? 'Checking…' : 'Check now'} icon="refresh" disabled={sync.isPending || autoSyncing} onPress={() => sync.mutate()} />}>
       <View style={[desk.layout, compact && desk.layoutCompact]}>
         <View style={[desk.side, compact && desk.sideCompact]} accessibilityRole="tablist">
@@ -198,6 +255,7 @@ function EmailDesktop() {
             );
           })}
           {o?.last_error && <Text style={[styles.error, { paddingHorizontal: 14 }]}>Last check failed: {o.last_error}</Text>}
+          {!compact && <View style={{ paddingHorizontal: 14 }}><MailboxNotice overview={o} /></View>}
           {!compact && <InboxWindow overview={o} />}
         </View>
 
@@ -223,7 +281,7 @@ function EmailDesktop() {
                 <View style={desk.itemTop}>
                   {m.is_unread && <View style={desk.dot} />}
                   <Text style={[desk.from, m.is_unread && { fontWeight: '700' }]} numberOfLines={1}>{m.from_name ?? m.from_addr}</Text>
-                  <Text style={text.muted}>{formatAgo(m.received_at)}</Text>
+                  <Text style={text.muted}>{several ? `${mailName(m.source)} · ` : ''}{formatAgo(m.received_at)}</Text>
                 </View>
                 <Text style={desk.subject} numberOfLines={1}>{m.subject || '(no subject)'}</Text>
                 <Text style={text.muted} numberOfLines={2}>{m.snippet}</Text>
@@ -256,7 +314,7 @@ function EmailDesktop() {
         </Card>
         </View>
       </View>
-      {compact && <Card style={{ maxWidth: 420 }}><InboxWindow overview={o} /></Card>}
+      {compact && <Card style={{ maxWidth: 420, padding: 14, gap: 10 }}><MailboxNotice overview={o} /><InboxWindow overview={o} /></Card>}
     </Screen>
   );
 }
@@ -271,11 +329,12 @@ function EmailMobile() {
   const o = overview.data;
   const autoSyncing = useAutoSyncEmail(o);
   const paged = usePaged(messages.data, undefined, category);
+  const several = (o?.mailboxes?.length ?? 0) > 1;
 
   return (
     <Screen
       title="Email"
-      subtitle={connected ? `Gmail · ${o?.last_sync_at ? `checked ${formatAgo(o.last_sync_at)}` : 'first sync in progress'}` : 'Email Agent'}
+      subtitle={connected ? inboxSubtitle(o) : 'Email Agent'}
       right={connected && (
         <Pressable accessibilityRole="button" accessibilityLabel="Check for new email" disabled={sync.isPending || autoSyncing}
           accessibilityState={{ busy: sync.isPending || autoSyncing }} onPress={() => sync.mutate()} style={styles.iconBtn}>
@@ -288,7 +347,7 @@ function EmailMobile() {
       ) : overview.isError ? (
         <Text style={styles.error}>{errorMessage(overview.error)}</Text>
       ) : !connected ? (
-        <ConnectGmail reconnect={o?.status === 'needs_reauth'} />
+        <ConnectMailbox overview={o} />
       ) : (
         <>
           <View style={styles.counts}>
@@ -324,7 +383,7 @@ function EmailMobile() {
                       <View style={{ flex: 1, gap: 2 }}>
                         <View style={styles.between}>
                           <Text style={[text.strong, m.is_unread && { fontWeight: '700' }]} numberOfLines={1}>{m.from_name ?? m.from_addr}</Text>
-                          <Text style={text.muted}>{formatAgo(m.received_at)}</Text>
+                          <Text style={text.muted}>{several ? `${mailName(m.source)} · ` : ''}{formatAgo(m.received_at)}</Text>
                         </View>
                         <Text style={text.body} numberOfLines={1}>{m.subject || '(no subject)'}</Text>
                         {!expanded && <Text style={text.muted} numberOfLines={1}>{m.snippet}</Text>}
@@ -338,6 +397,7 @@ function EmailMobile() {
               <Pager paged={paged} noun="emails" />
             </Card>
           )}
+          <MailboxNotice overview={o} />
           <Card><InboxWindow overview={o} /></Card>
           <Text style={[text.muted, { textAlign: 'center' }]}>Personal AI Agent reads and drafts. It never sends email.</Text>
         </>

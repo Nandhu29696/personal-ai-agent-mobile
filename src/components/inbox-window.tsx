@@ -5,7 +5,7 @@ import { AGENTS, colors } from '@/core/theme';
 
 const CHOICES = [3, 7, 14, 30];
 
-/** "Keep mail from the last N days": what is fetched from Gmail and kept here. */
+/** "Keep mail from the last N days": what is fetched from Gmail or Outlook and kept here. */
 export function InboxWindow({ overview, compact }: { overview: EmailOverview | undefined; compact?: boolean }) {
   const save = useEmailSyncDays();
   const days = overview?.sync_days ?? 14;
@@ -24,7 +24,7 @@ export function InboxWindow({ overview, compact }: { overview: EmailOverview | u
           );
         })}
       </View>
-      <Text style={styles.note}>Older mail is removed from Personal AI Agent (never from Gmail).</Text>
+      <Text style={styles.note}>Older mail is removed from Personal AI Agent (never from your mailbox).</Text>
     </View>
   );
 }

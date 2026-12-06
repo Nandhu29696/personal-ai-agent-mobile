@@ -3,22 +3,38 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { api, errorMessage } from './api';
-import { startGoogleConnect, type Integration } from './queries';
+import { providerOf, startConnect, type Integration } from './queries';
 
 export type ConnectOutcome = { ok: boolean; message: string };
 
-const NAMES: Record<Integration['service'], string> = { calendar: 'Google Calendar', gmail: 'Gmail' };
+const NAMES: Record<Integration['service'], string> = { calendar: 'Google Calendar', gmail: 'Gmail', outlook: 'Outlook' };
+const PROVIDER_NAMES: Record<Integration['provider'], string> = { google: 'Google', microsoft: 'Microsoft' };
 
-const REASONS: Record<string, string> = {
-  permission_not_granted: 'Personal AI Agent needs every permission on that screen. Try again and leave the boxes ticked.',
-  access_denied: 'Google denied access. If this app is in testing, add your account under Google Auth Platform → Audience → Test users, then try again.',
-  exchange_failed: "Google didn't accept the sign-in. Try again.",
-  no_refresh_token: "Google didn't give lasting access. Remove Personal AI Agent at myaccount.google.com/permissions and try again.",
-  account_unavailable: "Couldn't identify the Google account. Please try connecting again and choose an account.",
+const REASONS: Record<Integration['provider'], Record<string, string>> = {
+  google: {
+    permission_not_granted: 'Personal AI Agent needs every permission on that screen. Try again and leave the boxes ticked.',
+    access_denied: 'Google denied access. If this app is in testing, add your account under Google Auth Platform → Audience → Test users, then try again.',
+    exchange_failed: "Google didn't accept the sign-in. Try again.",
+    no_refresh_token: "Google didn't give lasting access. Remove Personal AI Agent at myaccount.google.com/permissions and try again.",
+    account_unavailable: "Couldn't identify the Google account. Please try connecting again and choose an account.",
+  },
+  microsoft: {
+    permission_not_granted: 'Personal AI Agent needs every permission on that screen. Try again and accept them all.',
+    access_denied: 'Microsoft denied access. A work or school account may need an administrator to approve Personal AI Agent first.',
+    exchange_failed: "Microsoft didn't accept the sign-in. Try again.",
+    no_refresh_token: "Microsoft didn't give lasting access. Try connecting again.",
+    account_unavailable: "Couldn't identify the Microsoft account. Try connecting again.",
+  },
 };
 
+const reasonText = (service: Integration['service'], reason: string) =>
+  REASONS[providerOf(service)][reason] ?? 'Connecting failed. Try again.';
+
+const MAIL = new Set<Integration['service']>(['gmail', 'outlook']);
+
 export async function connectedOutcome(service: Integration['service']): Promise<ConnectOutcome> {
-  if (service !== 'gmail') return { ok: true, message: `${NAMES[service]} connected.` };
+  const name = NAMES[service];
+  if (!MAIL.has(service)) return { ok: true, message: `${name} connected.` };
   try {
     const { data } = await api.post<{
       new_messages: number;
@@ -28,18 +44,18 @@ export async function connectedOutcome(service: Integration['service']): Promise
     if (data.status !== 'active' || data.last_error) {
       return {
         ok: false,
-        message: data.last_error ?? 'Gmail connected, but the first sync needs attention.',
+        message: data.last_error ?? `${name} connected, but the first sync needs attention.`,
       };
     }
     const count = data.new_messages;
     return {
       ok: true,
       message: count
-        ? `Gmail connected. Synced ${count} recent email${count === 1 ? '' : 's'}.`
-        : 'Gmail connected. Recent email is up to date.',
+        ? `${name} connected. Synced ${count} recent email${count === 1 ? '' : 's'}.`
+        : `${name} connected. Recent email is up to date.`,
     };
   } catch (error) {
-    return { ok: false, message: `Gmail connected, but sync failed: ${errorMessage(error)}` };
+    return { ok: false, message: `${name} connected, but sync failed: ${errorMessage(error)}` };
   }
 }
 
@@ -53,25 +69,26 @@ async function checkConnectionAfterBrowserClose(
     }
     return { ok: false, message: 'Connection cancelled.' };
   } catch (error) {
-    return { ok: false, message: `Couldn't verify the Google connection: ${errorMessage(error)}` };
+    return { ok: false, message: `Couldn't verify the ${PROVIDER_NAMES[providerOf(service)]} connection: ${errorMessage(error)}` };
   }
 }
 
 /**
- * Opens Google's consent screen in an auth browser (Custom Tabs / ASWebAuthenticationSession).
- * The backend handles the callback and sends the browser back to this app link.
+ * Opens Google's or Microsoft's consent screen in an auth browser (Custom Tabs /
+ * ASWebAuthenticationSession). The backend handles the callback and sends the browser back
+ * to this app link.
  */
-export async function connectGoogle(service: Integration['service']): Promise<ConnectOutcome> {
+export async function connectService(service: Integration['service']): Promise<ConnectOutcome> {
   const returnTo = Linking.createURL('integrations');
   let url: string;
   try {
-    url = await startGoogleConnect(service, returnTo);
+    url = await startConnect(service, returnTo);
   } catch (error) {
     return { ok: false, message: errorMessage(error) };
   }
   if (Platform.OS === 'web') {
     window.location.assign(url);
-    return { ok: false, message: 'Redirecting to Google…' };
+    return { ok: false, message: `Redirecting to ${PROVIDER_NAMES[providerOf(service)]}…` };
   }
   const result = await WebBrowser.openAuthSessionAsync(url, returnTo);
   if (result.type !== 'success') return checkConnectionAfterBrowserClose(service);
@@ -80,16 +97,16 @@ export async function connectGoogle(service: Integration['service']): Promise<Co
 }
 
 /**
- * The app's part after Google: the server only connects once this signed-in app confirms
+ * The app's part after Google or Microsoft: the server only connects once this signed-in app confirms
  * with the one-time `finish` code, so a link someone else started can't connect their
  * account to yours (or yours to theirs).
  */
 async function confirmConnection(service: Integration['service'], finish: string): Promise<ConnectOutcome> {
   try {
     const { data } = await api.post<{ status: 'connected' | 'error'; reason: string | null }>(
-      '/api/v1/integrations/google/finish', { finish });
+      `/api/v1/integrations/${providerOf(service)}/finish`, { finish });
     if (data.status === 'connected') return connectedOutcome(service);
-    return { ok: false, message: REASONS[data.reason ?? ''] ?? 'Connecting failed. Try again.' };
+    return { ok: false, message: reasonText(service, data.reason ?? '') };
   } catch (error) {
     return { ok: false, message: errorMessage(error) };
   }
@@ -104,5 +121,5 @@ export function returnOutcome(
   if (params.status === 'connected') return connectedOutcome(service);
   if (params.status === 'cancelled') return { ok: false, message: 'Connection cancelled.' };
   const reason = typeof params.reason === 'string' ? params.reason : '';
-  return { ok: false, message: REASONS[reason] ?? 'Connecting failed. Try again.' };
+  return { ok: false, message: reasonText(service, reason) };
 }

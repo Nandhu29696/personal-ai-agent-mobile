@@ -65,8 +65,8 @@ export type CalendarData = {
 };
 
 export type Integration = {
-  provider: 'google';
-  service: 'calendar' | 'gmail';
+  provider: 'google' | 'microsoft';
+  service: 'calendar' | 'gmail' | 'outlook';
   status: 'not_configured' | 'not_connected' | 'active' | 'needs_reauth';
   granted_scopes: string[];
   connected_at: string | null;
@@ -316,18 +316,23 @@ export function useSendTestAlert() {
 export const useIntegrations = () =>
   useQuery({ queryKey: ['integrations'], queryFn: () => get<Integration[]>('/api/v1/integrations') });
 
-/** Ask the server for Google's consent URL. The caller opens it in an auth browser session. */
-export async function startGoogleConnect(service: Integration['service'], returnTo: string): Promise<string> {
+/** Which account each service is connected with. */
+export const providerOf = (service: Integration['service']): Integration['provider'] =>
+  service === 'outlook' ? 'microsoft' : 'google';
+
+/** Ask the server for the consent URL (Google or Microsoft). The caller opens it in an auth
+ * browser session. */
+export async function startConnect(service: Integration['service'], returnTo: string): Promise<string> {
   const { data } = await api.post<{ authorization_url: string }>(
-    `/api/v1/integrations/google/${service}/connect`,
+    `/api/v1/integrations/${providerOf(service)}/${service}/connect`,
     { return_to: returnTo },
   );
   return data.authorization_url;
 }
 
-/** Everything that shows Google data: refreshed after connecting or disconnecting Gmail or
- * Calendar, so no screen keeps showing what it had before. */
-export function refreshGoogleData(qc: QueryClient) {
+/** Everything that shows connected data: refreshed after connecting or disconnecting Gmail,
+ * Outlook or Calendar, so no screen keeps showing what it had before. */
+export function refreshConnectedData(qc: QueryClient) {
   return Promise.all(['integrations', 'agenda', 'calendar', 'email', 'tasks', 'brief']
     .map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
@@ -336,8 +341,8 @@ export function useDisconnect() {
   const qc = useQueryClient();
   return useMutation({
     meta: { success: 'Disconnected' },
-    mutationFn: (service: Integration['service']) => api.post(`/api/v1/integrations/google/${service}/disconnect`),
-    onSuccess: () => refreshGoogleData(qc),
+    mutationFn: (service: Integration['service']) => api.post(`/api/v1/integrations/${providerOf(service)}/${service}/disconnect`),
+    onSuccess: () => refreshConnectedData(qc),
   });
 }
 
@@ -473,21 +478,37 @@ export function useDeletePlace() {
 
 export type EmailCategory = 'needs_reply' | 'bills' | 'updates' | 'low_priority' | 'other';
 
+export type MailService = 'gmail' | 'outlook';
+
+export type Mailbox = {
+  service: MailService;
+  name: string;
+  status: 'active' | 'needs_reauth';
+  email: string | null;
+  last_sync_at: string | null;
+  last_error: string | null;
+};
+
 export type EmailOverview = {
+  /** 'active' when at least one mailbox (Gmail, Outlook) works. */
   status: 'not_connected' | 'active' | 'needs_reauth';
   counts: Record<EmailCategory, number>;
   last_sync_at: string | null;
   last_error: string | null;
   ai_enabled: boolean;
-  /** Minutes between Gmail checks, from the server's .env. */
+  /** Each connected mailbox, Gmail first. */
+  mailboxes?: Mailbox[];
+  /** Minutes between mailbox checks, from the server's .env. */
   sync_interval_minutes?: number;
   /** Days of inbox mail fetched and kept (the person's choice, 1 to 30). */
   sync_days?: number;
 };
 
 export type EmailMessage = {
+  /** The provider's message id (Gmail or Outlook). */
   gmail_id: string;
   thread_id: string;
+  source?: MailService;
   from_name: string | null;
   from_addr: string | null;
   subject: string;
@@ -508,7 +529,7 @@ export type ThreadInsight = {
 
 export type Draft = { thread_id: string; to: string; subject: string; body: string; in_reply_to: string | null; generated_by: string };
 
-/** How often an open Email page reloads and checks Gmail: the server's
+/** How often an open Email page reloads and checks mail: the server's
  * GMAIL_SYNC_INTERVAL_MINUTES (.env), the same schedule the worker syncs on. */
 const DEFAULT_EMAIL_INTERVAL_MIN = 5;
 const emailIntervalMs = (o: EmailOverview | undefined) => (o?.sync_interval_minutes ?? DEFAULT_EMAIL_INTERVAL_MIN) * 60_000;
@@ -561,7 +582,7 @@ export function useSyncEmail() {
 }
 
 /**
- * While the Email page is open, keep the mailbox fresh: if Gmail hasn't been checked for a
+ * While the Email page is open, keep the mailboxes fresh: if they haven't been checked for a
  * few minutes (say the worker isn't running), check it now, quietly. At most once per
  * interval, so it stays well inside the sync rate limit.
  */

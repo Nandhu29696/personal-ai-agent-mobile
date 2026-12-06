@@ -18,8 +18,8 @@ export default function Privacy() {
         'Sign-in sessions (device name and times): to keep you signed in and let you sign out other devices.',
         'Tasks, reminders, trips, saved places, news interests and alert settings: to provide each assistant.',
         'If you turn on WhatsApp alerts: your phone number.',
-        'If you connect Gmail: sender, subject, date, labels and a short snippet of recent messages, plus summaries, for the number of days you choose (3, 7, 14 or 30; 14 unless you change it). Never the full body.',
-        'If you connect Google Calendar or Gmail: access tokens, encrypted with AES-256-GCM.',
+        'If you connect Gmail or Outlook: sender, subject, date, labels and a short snippet of recent messages, plus summaries, for the number of days you choose (3, 7, 14 or 30; 14 unless you change it). Never the full body.',
+        'If you connect Google Calendar, Gmail or Outlook: access tokens, encrypted with AES-256-GCM.',
         'A log of security events, such as a password change.',
       ]} />
       <P>Personal AI Agent never sends email, never books travel and never makes payments.</P>
@@ -28,6 +28,7 @@ export default function Privacy() {
       <P>We don’t sell your data or use it for advertising. We share only what each service needs:</P>
       <Bullets items={[
         'Google: sign-in, and Calendar and Gmail if you connect them.',
+        'Microsoft: Outlook mail, if you connect it.',
         'Open-Meteo: the coordinates of your saved places and trips, for forecasts.',
         'Expo, Google Firebase and Apple: your push token and alert text, to deliver push notifications.',
         'Meta (WhatsApp), only if you turn it on: your phone number and alert text.',
@@ -39,13 +40,13 @@ export default function Privacy() {
       <H2>Your choices</H2>
       <P>
         In the app, under Settings › Account, you can email yourself a copy of your data, change your password, sign out of all
-        devices, and delete your account. Deleting removes your data straight away and revokes access to your Google account.
-        You can disconnect Google services and turn off any alert channel at any time.
+        devices, and delete your account. Deleting removes your data straight away and revokes access to your Google account (for Microsoft, it deletes the stored access).
+        You can disconnect Google and Microsoft services and turn off any alert channel at any time.
       </P>
 
       <H2>Security</H2>
       <P>
-        Passwords are hashed with Argon2id, Google tokens are encrypted, and all connections use HTTPS. On the website, your
+        Passwords are hashed with Argon2id, Google and Microsoft tokens are encrypted, and all connections use HTTPS. On the website, your
         sign-in is kept in a secure, HTTP-only cookie that page scripts can’t read. Sign-in attempts are rate-limited and
         accounts lock after repeated failures.
       </P>
