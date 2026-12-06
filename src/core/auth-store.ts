@@ -114,9 +114,10 @@ export const useAuth = create<AuthState>((set, get) => {
         const token = await refresh();
         const status = get().status;
         if (!token && (status === 'loading' || status === 'offline')) {
-          // A refused sign-in (401) has already signed out and removed the saved token. If
-          // the token is still here, the server just couldn't be reached: keep it, say so.
-          const kept = !IS_WEB && !!(await getToken(REFRESH_KEY));
+          // A refused sign-in (401) has already signed out (and removed the saved token), so
+          // this was the server not answering: say so, rather than sign the person out. The
+          // web's cookie can't be read here, but a 401 would have ended it the same way.
+          const kept = IS_WEB || !!(await getToken(REFRESH_KEY));
           set({ status: kept ? 'offline' : 'signedOut' });
         }
       } finally {

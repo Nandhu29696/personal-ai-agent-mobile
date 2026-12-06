@@ -39,6 +39,7 @@ import {
 } from '@/core/health-sync';
 import { useResponsive } from '@/core/responsive';
 import { toast } from '@/core/toast';
+import { confirmAction } from '@/core/confirm';
 import { AGENTS, colors, radius, type IconName } from '@/core/theme';
 
 const ROSE = AGENTS.health.color;
@@ -475,11 +476,14 @@ function PlainWords({ aiOn }: { aiOn: boolean }) {
     });
   };
   const kept = drafts.filter((d) => d.keep);
-  const logAll = () =>
-    save.mutate(kept.map(({ keep: _keep, ...d }) => d), {
-      onSuccess: () => { setDrafts([]); setNote(''); },
-      onError: (e) => toast.error(errorMessage(e)),
-    });
+  const logAll = () => {
+    const sending = kept;
+    save.mutate({
+      drafts: sending.map(({ keep: _keep, ...d }) => d),
+      // Each saved one leaves the list at once: after a failure, "Log" sends only the rest.
+      onLogged: (i) => setDrafts((cur) => cur.filter((x) => x !== sending[i])),
+    }, { onSuccess: () => { setDrafts([]); setNote(''); } });
+  };
   return (
     <Card style={{ padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -574,7 +578,9 @@ function PhoneSync({ profile }: { profile: HealthProfile }) {
           <View style={styles.inline}>
             <Fit><Button label={busy ? 'Syncing…' : 'Sync now'} icon="sync-outline" disabled={busy} onPress={() => run(true)} /></Fit>
             <Fit><Button label="Stop" variant="secondary" disabled={stop.isPending} onPress={() => stop.mutate(false)} /></Fit>
-            <Fit><Button label="Stop and remove synced data" variant="secondary" disabled={stop.isPending} onPress={() => stop.mutate(true)} /></Fit>
+            <Fit><Button label="Stop and remove synced data" variant="secondary" disabled={stop.isPending} onPress={() => confirmAction('Stop syncing and remove synced data?',
+              `Steps, sleep, workouts and other readings that came from ${SYNC_APP_NAME} are deleted. What you logged yourself stays.`,
+              'Remove', () => stop.mutate(true))} /></Fit>
           </View>
         </>
       ) : (
@@ -608,7 +614,9 @@ function Settings({ profile }: { profile: HealthProfile }) {
           <Goals initial={profile} saving={update.isPending} cta="Save" onSave={(c) => update.mutate(c)} extra={<PrivacyNote />} />
           <View style={{ flexDirection: 'row' }}>
             <Button label="Turn off the Health agent" variant="secondary" icon="power-outline"
-              onPress={() => update.mutate({ enabled: false })} />
+              onPress={() => confirmAction('Turn off the Health agent?',
+                'All health reminders stop, including medicine reminders. Your logs stay.',
+                'Turn off', () => update.mutate({ enabled: false }))} />
           </View>
           <Text style={text.muted}>Turning it off stops all health reminders. Your logs stay until you delete your account.</Text>
         </>

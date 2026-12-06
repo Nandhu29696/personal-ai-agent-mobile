@@ -22,7 +22,8 @@ export default function Splash() {
   // The web is a website: signed-out visitors see the public home page, not a splash.
   if (Platform.OS === 'web') {
     if (status === 'signedIn') return <Redirect href="/dashboard" />;
-    if (status === 'signedOut') return <Landing />;
+    // The public home page needs no server, so it's shown when the server is down too.
+    if (status === 'signedOut' || status === 'offline') return <Landing />;
   }
   if (minTimePassed && status === 'signedIn') return <Redirect href="/dashboard" />;
   if (minTimePassed && status === 'signedOut') return <Redirect href="/login" />;

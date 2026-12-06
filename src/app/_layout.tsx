@@ -1,8 +1,8 @@
-import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { WEB_BACKGROUND } from '@/components/backdrop';
@@ -50,6 +50,14 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (Platform.OS === 'web') loadWebFont();
+  }, []);
+
+  // Phones: coming back to the app counts as focus, so pages refresh (the website gets this
+  // from the browser's own focus events). Without it, yesterday's tasks stay on screen.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
+    return () => sub.remove();
   }, []);
 
   return (

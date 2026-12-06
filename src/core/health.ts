@@ -311,15 +311,21 @@ export function useParseHealthText() {
   });
 }
 
-/** Logs every kept draft, then refreshes once. */
+/**
+ * Logs every kept draft one by one, saying after each which one is saved (so a failure part
+ * way leaves only the rest to log, not everything again), then refreshes once, either way.
+ */
 export function useLogDrafts() {
   const refresh = useRefresh();
   return useMutation({
-    meta: { success: (v: LogDraft[]) => (v.length === 1 ? v[0].label : `${v.length} entries logged`) },
-    mutationFn: async (drafts: LogDraft[]) => {
-      for (const { label: _label, ...body } of drafts) await api.post('/api/v1/health/logs', body);
+    meta: { success: ({ drafts: v }: { drafts: LogDraft[] }) => (v.length === 1 ? v[0].label : `${v.length} entries logged`) },
+    mutationFn: async ({ drafts, onLogged }: { drafts: LogDraft[]; onLogged?: (index: number) => void }) => {
+      for (const [i, { label: _label, ...body }] of drafts.entries()) {
+        await api.post('/api/v1/health/logs', body);
+        onLogged?.(i);
+      }
     },
-    onSuccess: refresh,
+    onSettled: refresh,
   });
 }
 

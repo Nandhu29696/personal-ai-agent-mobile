@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Head from 'expo-router/head';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Backdrop } from '@/components/backdrop';
@@ -25,6 +26,17 @@ export function Screen({ children, title, subtitle, back, right, width = 'conten
 }) {
   const { wide, web } = useResponsive();
   const inTopNav = useInTopNav();
+  const qc = useQueryClient();
+  const [pulling, setPulling] = useState(false);
+  // Phones: pull down to reload what's on screen.
+  const pullToRefresh = async () => {
+    setPulling(true);
+    try {
+      await qc.refetchQueries({ type: 'active' });
+    } finally {
+      setPulling(false);
+    }
+  };
   const showProfile = profile && !inTopNav;
   // Web pages keep a website frame at every width; only the side padding changes.
   const frame = web ? { width: '100%' as const, maxWidth: width === 'form' ? FORM_MAX : width === 'full' ? FULL_MAX : CONTENT_MAX, alignSelf: 'center' as const } : null;
@@ -51,7 +63,11 @@ export function Screen({ children, title, subtitle, back, right, width = 'conten
       {Platform.OS === 'web' && title && <Head><title>{`${title} · Personal AI Agent`}</title></Head>}
       {/* Phones keep the title pinned; on the website it scrolls away with the page. */}
       {!web && header}
-      <ScrollView contentContainerStyle={[styles.content, frame, web && styles.contentWeb, wide && styles.contentWide]}>
+      {/* "handled": with the keyboard up, a tap on a button works first time (not just closes
+          the keyboard); iOS keeps the focused field above the keyboard. */}
+      <ScrollView contentContainerStyle={[styles.content, frame, web && styles.contentWeb, wide && styles.contentWide]}
+        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
+        refreshControl={web ? undefined : <RefreshControl refreshing={pulling} onRefresh={pullToRefresh} tintColor={colors.accent} colors={[colors.accent]} />}>
         {web && header}
         {children}
         {web && <Footer />}

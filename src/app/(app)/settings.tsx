@@ -7,6 +7,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View }
 import { Button, Card, Row, Screen, SectionTitle, go, text } from '@/components/ui';
 import { VerifyEmailBanner } from '@/components/verify-banner';
 import { errorMessage } from '@/core/api';
+import { confirmAction } from '@/core/confirm';
 import { useAuth } from '@/core/auth-store';
 import { connectGoogle } from '@/core/connect';
 import { refreshGoogleData, useAccount, useDisconnect, useEmailExport, useIntegrations, type Integration } from '@/core/queries';
@@ -173,7 +174,9 @@ function ServiceConnection({
               )}
               <Button label={disconnect.isPending ? 'Disconnecting…' : 'Disconnect'}
                 variant="secondary" icon="link-outline" disabled={disconnect.isPending || busy}
-                onPress={() => disconnect.mutate(item.service)} />
+                onPress={() => confirmAction(`Disconnect ${meta.title}?`,
+                  'Personal AI Agent stops reading it. You can connect again at any time.',
+                  'Disconnect', () => disconnect.mutate(item.service))} />
             </>
           ) : (
               <Button

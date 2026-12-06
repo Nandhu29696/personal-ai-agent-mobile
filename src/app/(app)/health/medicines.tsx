@@ -238,7 +238,8 @@ function AppointmentRow({ appt, last }: { appt: Appointment; last: boolean }) {
             <Ionicons name="checkmark" size={17} color={colors.accentDark} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Cancel ${appt.title}`} style={styles.round}
-            onPress={() => update.mutate({ id: appt.id, changes: { status: 'cancelled' } })}>
+            onPress={() => confirmAction(`Cancel ${appt.title}?`, 'Its reminders stop.', 'Cancel appointment',
+              () => update.mutate({ id: appt.id, changes: { status: 'cancelled' } }))}>
             <Ionicons name="close" size={17} color={colors.body} />
           </Pressable>
         </View>

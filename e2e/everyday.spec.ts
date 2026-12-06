@@ -313,3 +313,65 @@ test('Email follows the server’s check interval', async ({ page }) => {
   await page.reload();
   await expect.poll(syncs).toBe(1);
 });
+
+// ---------- review batch 1 ----------
+
+test('on the website, a server outage on load keeps you signed in', async ({ page }) => {
+  await fakeApi(page, { 'POST /api/v1/auth/refresh': () => failWith(503, 'Down for a moment') });
+  await page.goto('/tasks');
+  await expect(page.getByText('Can’t reach Personal AI Agent')).toBeVisible();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+const HEALTH_GOALS = {
+  enabled: true, consented_at: '2026-11-01T09:00:00Z', water_goal_ml: 2000, sleep_goal_min: 480, exercise_goal_min: 30,
+  include_in_brief: true, ai_tips: false, steps_goal: 8000, sync_source: null, last_synced_at: null, devices: [],
+};
+const healthRoutes = {
+  'GET /api/v1/health/profile': () => HEALTH_GOALS,
+  'GET /api/v1/health/today': () => ({
+    date: '2026-12-06', goals: HEALTH_GOALS, water_ml: 0, exercise_min: 0, sleep_min: null, steps: 0, meals: [], tips: [],
+    disclaimer: 'Not medical advice.', appointments: [], refills: [], vitals: {}, doses: [],
+  }),
+  'GET /api/v1/health/week': () => [],
+  'GET /api/v1/health/medications': () => [],
+  'GET /api/v1/health/appointments': () => [],
+};
+
+test('turning off the Health agent asks first', async ({ page }) => {
+  const api = await fakeApi(page, { ...healthRoutes, 'PUT /api/v1/health/profile': (b) => ({ ...HEALTH_GOALS, ...(b as object) }),
+    'PATCH /api/v1/health/profile': (b) => ({ ...HEALTH_GOALS, ...(b as object) }) });
+  await page.goto('/health');
+  await page.getByText('Goals and privacy').click();
+  const changes = () => api.calls.filter((c) => c.path === '/api/v1/health/profile' && c.method !== 'GET');
+  page.once('dialog', (d) => d.dismiss());
+  await page.getByRole('button', { name: 'Turn off the Health agent' }).click();
+  await page.waitForTimeout(300);
+  expect(changes()).toHaveLength(0);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Turn off the Health agent' }).click();
+  await expect.poll(() => changes().map((c) => c.body)).toEqual([{ enabled: false }]);
+});
+
+test('after a failed log, logging again sends only what wasn’t saved', async ({ page }) => {
+  let posts = 0;
+  const api = await fakeApi(page, {
+    ...healthRoutes,
+    'POST /api/v1/health/parse': () => ({ used_ai: false, entries: [
+      { kind: 'water', amount: 500, unit: 'ml', label: 'Water 500 ml' },
+      { kind: 'exercise', amount: 30, unit: 'min', label: 'Exercise 30 min' },
+    ] }),
+    'POST /api/v1/health/logs': () => (++posts === 2 ? failWith(503, 'Try again') : { id: `l${posts}` }),
+  });
+  await page.goto('/health');
+  await page.getByLabel('What did you do today?').fill('drank 500 ml, walked 30 min');
+  await page.getByRole('button', { name: 'Read it' }).click();
+  await page.getByRole('button', { name: 'Log 2' }).click();
+  // Water was saved before the walk failed: only the walk is left to log.
+  await expect(page.getByRole('button', { name: 'Log 1' })).toBeVisible();
+  await expect(page.getByText('Water 500 ml')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Log 1' }).click();
+  await expect.poll(() => api.calls.filter((c) => c.path === '/api/v1/health/logs').map((c) => (c.body as { kind: string }).kind))
+    .toEqual(['water', 'exercise', 'exercise']);
+});
