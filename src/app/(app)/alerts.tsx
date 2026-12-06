@@ -11,7 +11,8 @@ import { useResponsive } from '@/core/responsive';
 import { toast } from '@/core/toast';
 import { disableWebPush, enableWebPush, webPushSupported } from '@/core/web-push';
 import {
-  formatTime,
+  formatAgo,
+  formatDue,
   useNotifications,
   usePreferences,
   useSendTestAlert,
@@ -126,7 +127,7 @@ const QUIET_PRESETS = [
 const hhmm = (t: string) => t.slice(0, 5);
 
 function statusLine(n: NotificationItem): string {
-  if (n.status === 'pending' && n.held_for_quiet_hours) return `Held for quiet hours until ${formatTime(n.deliver_after)}`;
+  if (n.status === 'pending' && n.held_for_quiet_hours) return `Held for quiet hours until ${formatDue(n.deliver_after)}`;
   if (n.status === 'pending') return 'Sending…';
   if (n.status === 'skipped') return 'Not sent: every channel is off';
   const sentBy = n.channels.filter((c) => n.results[c]?.ok);
@@ -210,7 +211,7 @@ export default function Alerts() {
                     <Text style={text.strong}>{n.title}</Text>
                     <Text style={[text.muted, n.status === 'failed' && { color: colors.danger }]}>{statusLine(n)}</Text>
                   </View>
-                  <Text style={styles.time}>{formatTime(n.created_at)}</Text>
+                  <Text style={styles.time}>{formatAgo(n.created_at)}</Text>
                   {external && <Ionicons name="open-outline" size={15} color={colors.muted} accessibilityLabel="Opens the article" />}
                 </Row>
                 );

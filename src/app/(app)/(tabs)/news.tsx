@@ -120,6 +120,7 @@ function StoryCard({ story, wide }: { story: NewsStory; wide: boolean }) {
     <Image source={{ uri: story.image_url }} onError={() => setImageOk(false)} accessibilityIgnoresInvertColors
       style={wide ? styles.thumb : styles.cover} resizeMode="cover" />
   ) : null;
+  if (!main) return null; // nothing to open: a story without a source isn't shown
   return (
     <Card style={wide ? styles.storyCol : undefined}>
       <Pressable accessibilityRole="link" accessibilityLabel={`${story.title}. Read on ${main.name}`} onPress={() => openStory(main.url)}

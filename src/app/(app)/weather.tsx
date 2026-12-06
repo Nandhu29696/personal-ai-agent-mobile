@@ -305,7 +305,7 @@ export default function Weather() {
                   </View>
 
                   {fc.data.warnings.map((w) => (
-                    <View key={w.kind} style={[styles.warning, w.urgent && { backgroundColor: colors.dangerSoft }]}>
+                    <View key={`${w.kind}:${w.title}`} style={[styles.warning, w.urgent && { backgroundColor: colors.dangerSoft }]}>
                       <Ionicons name="warning-outline" size={20} color={w.urgent ? '#8a3220' : '#5c4400'} />
                       <View style={{ flex: 1 }}>
                         <Text style={[text.strong, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>{w.title}</Text>
@@ -317,7 +317,7 @@ export default function Weather() {
                   ))}
 
                   {(fc.data.climate ?? []).map((w) => (
-                    <View key={w.kind} style={[styles.warning, w.urgent && { backgroundColor: colors.dangerSoft }]}>
+                    <View key={`${w.kind}:${w.title}`} style={[styles.warning, w.urgent && { backgroundColor: colors.dangerSoft }]}>
                       <Ionicons name={CLIMATE_ICON[w.kind] ?? 'warning-outline'} size={20} color={w.urgent ? '#8a3220' : '#5c4400'} />
                       <View style={{ flex: 1 }}>
                         <Text style={[text.strong, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>{w.title}</Text>

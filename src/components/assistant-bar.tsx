@@ -64,7 +64,7 @@ export function AssistantBar({ compact }: { compact?: boolean }) {
   return (
     <View style={[styles.wrap, compact && { width: '100%' }]}>
       <View style={[styles.bar, focused && styles.barFocused]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Ask the assistant" onPress={() => submit()} style={styles.mic}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ask the assistant" onPress={() => submit()} hitSlop={4} style={styles.mic}>
           <Ionicons name="sparkles-outline" size={18} color={colors.accentDark} />
         </Pressable>
         <TextInput ref={input} value={text} onChangeText={setText} onFocus={() => setFocused(true)}

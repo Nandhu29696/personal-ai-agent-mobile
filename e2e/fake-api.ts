@@ -50,8 +50,12 @@ export async function fakeApi(page: Page, routes: Record<string, Handler>): Prom
     routes: {
       // Signed in: the web app asks for a fresh access token with its cookie on start-up.
       'POST /api/v1/auth/refresh': () => ({ access_token: 'test', refresh_token: null, expires_in: 900, user: USER }),
-      // The app saves the browser's time zone to the profile on start-up.
-      'PATCH /api/v1/me': (body) => ({ ...USER, profile: { ...USER.profile, ...(body as object) } }),
+      // The app saves the browser's time zone to the profile on start-up, and keeps the user
+      // the server sends back: that's whoever the test signed in (an admin, say), not USER.
+      'PATCH /api/v1/me': async (body, req) => {
+        const signedIn = ((await api.routes['POST /api/v1/auth/refresh'](null, req)) as { user: typeof USER }).user;
+        return { ...signedIn, profile: { ...signedIn.profile, ...(body as object) } };
+      },
       ...routes,
     },
     calls: [],

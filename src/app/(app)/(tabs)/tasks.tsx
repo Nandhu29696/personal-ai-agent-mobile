@@ -168,6 +168,7 @@ function TasksMobile() {
           <TextInput value={title} onChangeText={setTitle} placeholder="Add a task" onSubmitEditing={add}
             returnKeyType="done" style={styles.input} placeholderTextColor={colors.muted} accessibilityLabel="New task title" />
           <Pressable accessibilityRole="button" accessibilityLabel="Add task" onPress={add} disabled={create.isPending}
+            accessibilityState={{ disabled: !title.trim() || create.isPending, busy: create.isPending }}
             style={[styles.add, (!title.trim() || create.isPending) && { opacity: 0.5 }]}>
             {create.isPending ? <ActivityIndicator color="#fff" /> : <Ionicons name="add" size={24} color="#fff" />}
           </Pressable>

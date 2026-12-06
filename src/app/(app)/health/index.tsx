@@ -370,33 +370,40 @@ function DoseRow({ dose, last }: { dose: Dose; last: boolean }) {
   const mark = useMarkDose();
   const done = dose.status === 'taken';
   const missed = dose.status === 'missed';
+  // On a narrow phone the buttons go under the name, so the name isn't squeezed to nothing.
+  const stacked = useResponsive().width < 420;
+  const actions = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <Button label="Skip" variant="secondary" accessibilityLabel={`Skip ${dose.name}`} disabled={mark.isPending}
+        onPress={() => mark.mutate({ id: dose.id, status: 'skipped' })} />
+      <Button label="Taken" icon="checkmark" accessibilityLabel={`Mark ${dose.name} taken`} disabled={mark.isPending}
+        onPress={() => mark.mutate({ id: dose.id, status: 'taken' })} />
+    </View>
+  );
+  const pending = !(done || dose.status === 'skipped' || missed);
   return (
     <Row last={last}>
       <Text style={styles.time}>{timeOf(dose.scheduled_at)}</Text>
       <View style={[styles.tileIcon, { backgroundColor: done ? colors.accentSoft : ROSE_SOFT }]}>
         <Ionicons name="medkit-outline" size={17} color={done ? colors.accentDark : ROSE} />
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: stacked && pending ? 8 : 0 }}>
         <Text style={text.strong}>{dose.name}</Text>
         {!!dose.dose && <Text style={text.muted}>{dose.dose}</Text>}
+        {stacked && pending && actions}
       </View>
-      {done || dose.status === 'skipped' || missed ? (
+      {!pending ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Pill label={done ? `Taken ${dose.taken_at ? timeOf(dose.taken_at) : ''}` : missed ? 'Missed' : 'Skipped'}
             color={done ? colors.accentDark : missed ? '#8a3220' : colors.body} bg={done ? colors.accentSoft : missed ? colors.dangerSoft : colors.chip} />
           {!missed && (
             <Pressable accessibilityRole="button" accessibilityLabel={`Undo ${dose.name}`} onPress={() => mark.mutate({ id: dose.id, status: 'pending' })}
-              style={styles.undo}>
+              hitSlop={6} style={styles.undo}>
               <Ionicons name="arrow-undo-outline" size={16} color={colors.body} />
             </Pressable>
           )}
         </View>
-      ) : (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label="Skip" variant="secondary" disabled={mark.isPending} onPress={() => mark.mutate({ id: dose.id, status: 'skipped' })} />
-          <Button label="Taken" icon="checkmark" disabled={mark.isPending} onPress={() => mark.mutate({ id: dose.id, status: 'taken' })} />
-        </View>
-      )}
+      ) : !stacked && actions}
     </Row>
   );
 }

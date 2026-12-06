@@ -22,6 +22,7 @@ import {
   type TaskView,
 } from '@/core/queries';
 import { laterToday } from '@/core/due';
+import { useResponsive, XL_MIN } from '@/core/responsive';
 import { AGENTS, colors, radius, shadow, type AgentKey } from '@/core/theme';
 
 /** Desktop web layout for Tasks: views | table | detail. The phone layout is in app/(app)/(tabs)/tasks.tsx. */
@@ -102,12 +103,12 @@ function QuickAdd({ inputRef }: { inputRef: React.RefObject<ComponentRef<typeof 
       <View style={styles.quickOptions}>
         <Text style={styles.optLabel}>Due</Text>
         {dueChoices().map((d, i) => (
-          <Chip key={d.label} label={d.label} icon={due === i ? 'checkmark' : undefined} tone={due === i ? 'accent' : 'default'} onPress={() => setDue(i)} />
+          <Chip key={d.label} label={d.label} icon={due === i ? 'checkmark' : undefined} tone={due === i ? 'accent' : 'default'} selected={due === i} onPress={() => setDue(i)} />
         ))}
         <View style={styles.sep} />
         <Text style={styles.optLabel}>Priority</Text>
         {PRIORITIES.map((p) => (
-          <Chip key={p} label={PRIORITY_TONE[p].label} icon={priority === p ? 'checkmark' : undefined} tone={priority === p ? 'accent' : 'default'} onPress={() => setPriority(p)} />
+          <Chip key={p} label={PRIORITY_TONE[p].label} icon={priority === p ? 'checkmark' : undefined} tone={priority === p ? 'accent' : 'default'} selected={priority === p} onPress={() => setPriority(p)} />
         ))}
       </View>
       {create.isError && <Text style={styles.error}>{errorMessage(create.error)}</Text>}
@@ -166,7 +167,7 @@ ${task.location}` : ''}</Text>
       <Text style={styles.detailLabel}>Priority</Text>
       <View style={styles.wrap}>
         {PRIORITIES.map((p) => (
-          <Chip key={p} label={PRIORITY_TONE[p].label} tone={task.priority === p ? 'accent' : 'default'}
+          <Chip key={p} label={PRIORITY_TONE[p].label} tone={task.priority === p ? 'accent' : 'default'} selected={task.priority === p}
             icon={task.priority === p ? 'checkmark' : undefined} onPress={() => update.mutate({ id: task.id, priority: p })} />
         ))}
       </View>
@@ -205,6 +206,15 @@ export function TasksDesktop() {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const rows = useMemo(() => tasks.data ?? [], [tasks.data]);
   const open = rows.find((t) => t.id === params.task) ?? null;
+  // Fit the table to the window: drop the less important columns before anything is cut off.
+  const { width } = useResponsive();
+  const cols = {
+    from: !open && width >= 1100,
+    due: !open || width >= 1100,
+    priority: !open || width >= 1440,
+    narrowDue: !!open || width < XL_MIN,
+  };
+  const narrow = width < 1100;
   const s = summary.data;
   const counts: Partial<Record<TaskView, number>> = s ? {
     today: s.today_open, overdue: s.overdue, upcoming: s.upcoming, someday: s.someday, done: s.today_done,
@@ -244,7 +254,7 @@ export function TasksDesktop() {
       </View>
 
       <View style={styles.layout}>
-        <View style={styles.side} accessibilityRole="tablist">
+        <View style={[styles.side, narrow && styles.sideNarrow]} accessibilityRole="tablist">
           {VIEWS.map((v) => {
             const active = v.key === view;
             return (
@@ -296,9 +306,9 @@ export function TasksDesktop() {
             <View style={[styles.tr, styles.th]}>
               <Check on={allOn} label="Select all" onPress={() => setSelected(allOn ? new Set() : new Set(pageRows.map((t) => t.id)))} />
               <Text style={[styles.thText, { flex: 1 }]}>Task</Text>
-              <Text style={[styles.thText, styles.colDue]}>Due</Text>
-              <Text style={[styles.thText, styles.colPri]}>Priority</Text>
-              {!open && <Text style={[styles.thText, styles.colFrom]}>From</Text>}
+              {cols.due && <Text style={[styles.thText, styles.colDue, cols.narrowDue && styles.colDueNarrow]}>Due</Text>}
+              {cols.priority && <Text style={[styles.thText, styles.colPri]}>Priority</Text>}
+              {cols.from && <Text style={[styles.thText, styles.colFrom]}>From</Text>}
               <View style={styles.colAct} />
             </View>
             {tasks.isLoading ? (
@@ -329,18 +339,18 @@ export function TasksDesktop() {
                       !!t.location && <Text style={text.muted} numberOfLines={1}>{t.location}</Text>
                     ) : !!t.notes && <Text style={text.muted} numberOfLines={1}>{t.notes}</Text>}
                   </View>
-                  <View style={styles.colDue}>
+                  {cols.due && <View style={[styles.colDue, cols.narrowDue && styles.colDueNarrow]}>
                     {overdue ? (
                       <View style={styles.overdue}>
                         <Ionicons name="alert-circle" size={13} color={colors.danger} />
                         <Text style={styles.overdueText} numberOfLines={1}>{taskWhen(t)}</Text>
                       </View>
                     ) : <Text style={styles.cell} numberOfLines={1}>{t.due_at ? taskWhen(t) : '—'}</Text>}
-                  </View>
-                  <View style={styles.colPri}>
+                  </View>}
+                  {cols.priority && <View style={styles.colPri}>
                     <Pill label={PRIORITY_TONE[t.priority].label} color={PRIORITY_TONE[t.priority].color} bg={PRIORITY_TONE[t.priority].bg} />
-                  </View>
-                  {!open && (
+                  </View>}
+                  {cols.from && (
                     <View style={[styles.colFrom, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
                       <View style={[styles.fromIcon, { backgroundColor: fromCalendar(t) ? CAL.soft : AGENTS[agent].soft }]}>
                         <Ionicons name={fromCalendar(t) ? 'calendar-outline' : AGENTS[agent].icon} size={13}
@@ -365,7 +375,7 @@ export function TasksDesktop() {
           </Card>
         </View>
 
-        {open && <View style={styles.detailCol}><Detail key={open.id} task={open} onClose={() => openTask(undefined)} /></View>}
+        {open && <View style={[styles.detailCol, width < XL_MIN && styles.detailColNarrow]}><Detail key={open.id} task={open} onClose={() => openTask(undefined)} /></View>}
       </View>
     </Screen>
   );
@@ -375,6 +385,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   layout: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
   side: { width: 210, gap: 4 },
+  sideNarrow: { width: 176 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.md },
   sideActive: { backgroundColor: colors.surface, ...shadow.card },
   sideHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
@@ -414,6 +425,7 @@ const styles = StyleSheet.create({
   doneText: { color: colors.muted, textDecorationLine: 'line-through' },
   cell: { fontSize: 13, color: colors.body },
   colDue: { width: 225 },
+  colDueNarrow: { width: 150 },
   colPri: { width: 84 },
   colFrom: { width: 96 },
   colAct: { width: 36, alignItems: 'flex-end' },
@@ -422,6 +434,7 @@ const styles = StyleSheet.create({
   checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   emptyRow: { alignItems: 'center', gap: 6, paddingVertical: 36 },
   detailCol: { width: 340 },
+  detailColNarrow: { width: 300 },
   detail: { padding: 18, gap: 12 },
   detailHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   detailLabel: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },

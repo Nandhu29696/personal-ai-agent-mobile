@@ -124,16 +124,18 @@ export function IconButton({ icon = 'arrow-forward', label, onPress, tone = 'chi
 }
 
 /** A pill-shaped quick action, e.g. "Mark as complete". */
-export function Chip({ label, icon, onPress, disabled, tone = 'default' }: {
+export function Chip({ label, icon, onPress, disabled, tone = 'default', selected }: {
   label: string;
   icon?: IconName;
   onPress?: () => void;
   disabled?: boolean;
   tone?: 'default' | 'accent' | 'danger';
+  /** For a chip that is one choice of several: screen readers say whether it's chosen. */
+  selected?: boolean;
 }) {
   const color = tone === 'accent' ? colors.accentDark : tone === 'danger' ? colors.danger : colors.fg;
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled, selected }} disabled={disabled} onPress={onPress}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.chip, tone === 'accent' && { backgroundColor: colors.accentSoft },
         (hovered || pressed) && styles.chipHover, disabled && { opacity: 0.5 }]}>
@@ -175,18 +177,22 @@ export function AgentIcon({ agent, size = 40 }: { agent: AgentKey; size?: number
   );
 }
 
-export function Button({ label, onPress, variant = 'primary', icon, disabled, color }: {
+export function Button({ label, onPress, variant = 'primary', icon, disabled, color, accessibilityLabel }: {
   label: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary';
   icon?: IconName;
   disabled?: boolean;
   color?: string;
+  /** When the label alone is unclear to a screen reader, e.g. "Taken" in a list of medicines. */
+  accessibilityLabel?: string;
 }) {
   const primary = variant === 'primary';
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [

@@ -182,11 +182,12 @@ export function ChatView({ conversationId = null, onConversation, pending, onPen
             }
           }} />
         {busy ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Stop" onPress={chat.stop} style={[styles.send, { backgroundColor: colors.fg }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Stop" onPress={chat.stop} hitSlop={6} style={[styles.send, { backgroundColor: colors.fg }]}>
             <Ionicons name="stop" size={16} color="#fff" />
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => submit()} disabled={!draft.trim()}
+          <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => submit()} disabled={!draft.trim()} hitSlop={6}
+            accessibilityState={{ disabled: !draft.trim() }}
             style={[styles.send, !draft.trim() && { opacity: 0.4 }]}>
             <Ionicons name="arrow-up" size={18} color="#fff" />
           </Pressable>

@@ -15,6 +15,7 @@ import { TextField } from '@/components/fields';
 import { Avatar } from '@/components/profile-menu';
 import { Card, Pill, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
+import { useDebounced } from '@/core/use-debounced';
 import { useAuth } from '@/core/auth-store';
 import {
   isAdmin, useAdminRoles, useAdminUsers, useChangeRole, useChangeStatus, type AdminUser,
@@ -97,8 +98,10 @@ function UsersSection({ filter, setFilter }: { filter: string | null; setFilter:
   const { wide } = useResponsive();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>({ key: 'created_at', asc: false });
-  const paging = useServerPaged(wide ? 20 : 10, `${q}|${filter}|${sort.key}|${sort.asc}`);
-  const users = useAdminUsers(q, filter, { limit: paging.size, offset: paging.offset, sort });
+  // Search once typing pauses, not on every letter.
+  const search = useDebounced(q.trim());
+  const paging = useServerPaged(wide ? 20 : 10, `${search}|${filter}|${sort.key}|${sort.asc}`);
+  const users = useAdminUsers(search, filter, { limit: paging.size, offset: paging.offset, sort });
   const paged = paging.info(users.data?.total);
   return (
     <View style={{ gap: 14 }}>

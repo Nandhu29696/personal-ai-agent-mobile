@@ -173,10 +173,10 @@ export default function CalendarScreen() {
             {cal.isFetching && <ActivityIndicator color={colors.accent} />}
             <View style={{ flexDirection: 'row', gap: 6, marginLeft: 'auto' }}>
               <Chip label="Today" onPress={goToday} />
-              <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => moveMonth(-1)} style={styles.arrow}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => moveMonth(-1)} hitSlop={6} style={styles.arrow}>
                 <Ionicons name="chevron-back" size={18} color={colors.fg} />
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => moveMonth(1)} style={styles.arrow}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => moveMonth(1)} hitSlop={6} style={styles.arrow}>
                 <Ionicons name="chevron-forward" size={18} color={colors.fg} />
               </Pressable>
             </View>

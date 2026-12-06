@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { failWith, fakeApi, slowly, sse, type FakeApi } from './fake-api';
+import { failWith, fakeApi, slowly, sse, USER, type FakeApi } from './fake-api';
 
 // Everyday fixes: settings that save on the website, no double adds, errors that don't look
 // like an empty page, removing a place asks first, the assistant's changes show up, and the
@@ -160,4 +160,99 @@ test('on a phone, a toast shows inside the screen', async ({ page }, testInfo) =
   expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+});
+
+test('the desktop task table fits a small window, with or without a task open', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the table is the wide layout');
+  const task = (i: number) => ({
+    id: `t${i}`, title: `Task ${i} with a fairly long title`, notes: null, due_at: '2026-12-09T14:00:00Z',
+    priority: 'normal', status: 'open', source_agent: 'task', completed_at: null,
+  });
+  await page.setViewportSize({ width: 900, height: 900 });
+  await fakeApi(page, { 'GET /api/v1/tasks': () => [task(1), task(2)] });
+  for (const url of ['/tasks', '/tasks?task=t1']) {
+    await page.goto(url);
+    const done = page.getByRole('button', { name: 'Complete Task 1 with a fairly long title' });
+    await expect(done).toBeVisible();
+    const box = (await done.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(900);
+  }
+  const notes = (await page.getByLabel('Task notes').boundingBox())!;
+  expect(notes.x + notes.width).toBeLessThanOrEqual(900);
+});
+
+test('a news story with no source is left out instead of breaking the page', async ({ page }) => {
+  const story = (id: string, title: string, sources: { name: string; url: string }[]) => ({
+    id, title, summary: '', summarized_by: 'fallback', topic: 'tech', published_at: new Date().toISOString(),
+    sources, reason: null, image_url: null,
+  });
+  await fakeApi(page, {
+    ...newsRoutes({ ...PREFS }),
+    'GET /api/v1/news/feed': () => [
+      story('s1', 'A story with nowhere to read it', []),
+      story('s2', 'Chips get faster', [{ name: 'BBC', url: 'https://www.bbc.co.uk/news/1' }]),
+    ],
+  });
+  await page.goto('/news');
+  await expect(page.getByText('Chips get faster')).toBeVisible();
+  await expect(page.getByText('A story with nowhere to read it')).toHaveCount(0);
+});
+
+test('on a narrow phone, a medicine’s name keeps its room and its buttons sit below', async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 740 });
+  const goals = {
+    enabled: true, consented_at: '2026-11-01T09:00:00Z', water_goal_ml: 2000, sleep_goal_min: 480, exercise_goal_min: 30,
+    include_in_brief: true, ai_tips: false, steps_goal: 8000, sync_source: null, last_synced_at: null, devices: [],
+  };
+  await fakeApi(page, {
+    'GET /api/v1/health/profile': () => goals,
+    'GET /api/v1/health/today': () => ({
+      date: '2026-12-06', goals, water_ml: 0, exercise_min: 0, sleep_min: null, steps: 0, meals: [], tips: [],
+      disclaimer: 'Not medical advice.', appointments: [], refills: [], vitals: {},
+      doses: [{ id: 'd1', medication_id: 'm1', name: 'Metformin', dose: '500 mg', scheduled_at: new Date().toISOString(), status: 'pending', taken_at: null }],
+    }),
+    'GET /api/v1/health/week': () => [],
+    'GET /api/v1/health/medications': () => [],
+    'GET /api/v1/health/appointments': () => [],
+  });
+  await page.goto('/health');
+  const name = page.getByText('Metformin', { exact: true });
+  const taken = page.getByRole('button', { name: 'Mark Metformin taken' });
+  await expect(taken).toBeVisible();
+  const n = (await name.boundingBox())!;
+  const t = (await taken.boundingBox())!;
+  expect(n.width).toBeGreaterThan(60); // not squeezed to a sliver
+  expect(t.y).toBeGreaterThan(n.y + n.height - 1); // below the name
+  expect(t.x + t.width).toBeLessThanOrEqual(340);
+});
+
+test('admin search waits for typing to pause', async ({ page }) => {
+  const api = await fakeApi(page, {
+    'POST /api/v1/auth/refresh': () => ({ access_token: 'test', refresh_token: null, expires_in: 900, user: { ...USER, roles: ['user', 'admin'] } }),
+    'GET /api/v1/admin/users': () => ({ total: 0, users: [] }),
+  });
+  await page.goto('/admin?section=users');
+  const searches = () => api.calls.filter((c) => c.path.startsWith('/api/v1/admin/users') && c.path.includes('q=')).map((c) => c.path);
+  await page.getByLabel('Search by name or email').pressSequentially('kim@ex', { delay: 40 });
+  await expect.poll(() => searches().at(-1) ?? '').toContain('q=kim%40ex');
+  await page.waitForTimeout(600);
+  // Not one search per letter (6); a slow machine may pause once mid-word, hence "under 3".
+  expect(searches().length).toBeLessThan(3);
+});
+
+test('alerts history says when, not just a time', async ({ page }) => {
+  const sent = (id: string, title: string, minutesAgo: number) => ({
+    id, source_agent: 'task', title, body: '', link: null, channels: ['push'], status: 'sent', held_for_quiet_hours: false,
+    deliver_after: new Date(Date.now() - minutesAgo * 60_000).toISOString(), results: { push: { ok: true } },
+    created_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+  });
+  await fakeApi(page, {
+    'GET /api/v1/notifications': () => [sent('n1', 'Reminder: call Sam', 5), sent('n2', 'Reminder: bins', 60 * 24 * 3)],
+  });
+  await page.goto('/alerts');
+  await expect(page.getByText('Reminder: call Sam')).toBeVisible();
+  await expect(page.getByText('5 min ago')).toBeVisible();
+  // Three days ago shows its date, so it can't be mistaken for today.
+  const day = new Date(Date.now() - 3 * 86_400_000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  await expect(page.getByText(day, { exact: true })).toBeVisible();
 });

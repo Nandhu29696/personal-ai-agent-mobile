@@ -39,7 +39,7 @@ export default function AssistantScreen() {
     <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
       <Backdrop />
       <View style={styles.phoneTop}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard'))} style={styles.back}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={4} onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard'))} style={styles.back}>
           <Ionicons name="chevron-back" size={24} color={colors.fg} />
         </Pressable>
       </View>

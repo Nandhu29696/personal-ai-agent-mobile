@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@/core/api';
-import { useAuth } from '@/core/auth-store';
+import { useAuth, type User as AuthUser } from '@/core/auth-store';
 import { WebShell } from '@/components/web-shell';
 import { AssistantLauncher } from '@/components/chat/assistant-launcher';
 import { Offline } from '@/components/offline';
@@ -22,7 +22,12 @@ export default function SignedInLayout() {
     if (!userId) return;
     // The phone's time zone drives "today" and quiet hours on the server.
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    api.patch('/api/v1/me', { timezone }).catch(() => {});
+    if (useAuth.getState().user?.profile?.timezone !== timezone) {
+      // Keep the saved profile in step, so pages that show the time zone aren't out of date.
+      api.patch<AuthUser>('/api/v1/me', { timezone })
+        .then(({ data }) => { if (useAuth.getState().user?.id === data.id) useAuth.getState().setUser(data); })
+        .catch(() => {});
+    }
     // Web: re-register this browser if it already allowed notifications (never prompts).
     if (web) resumeWebPush();
     else registerForPush().then((result) => usePushStatus.setState({ status: result }));
