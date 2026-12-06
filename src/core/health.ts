@@ -12,6 +12,8 @@ export type HealthProfile = {
   sleep_goal_min: number;
   exercise_goal_min: number;
   include_in_brief: boolean;
+  /** Name medicines and appointments in alerts (they can show on a lock screen). */
+  alert_details: boolean;
   ai_tips: boolean;
   steps_goal: number;
   sync_source: SyncSource | null;
@@ -32,7 +34,10 @@ export type Vitals = {
   heart_week: HeartRateDay[];
 };
 
-export type LogKind = 'water' | 'meal' | 'sleep' | 'exercise' | 'weight' | 'mood' | 'steps';
+export type VitalKind = 'blood_pressure' | 'pulse' | 'blood_sugar' | 'temperature';
+export type LogKind = 'water' | 'meal' | 'sleep' | 'exercise' | 'weight' | 'mood' | 'steps' | VitalKind;
+export const VITAL_KINDS: VitalKind[] = ['blood_pressure', 'pulse', 'blood_sugar', 'temperature'];
+export type SugarContext = 'fasting' | 'before_meal' | 'after_meal' | 'bedtime' | 'random';
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 export type HealthLog = {
@@ -55,6 +60,8 @@ export type Dose = {
   taken_at: string | null;
 };
 
+export type AppointmentKind = 'checkup' | 'test' | 'dental' | 'eye' | 'other';
+
 export type Appointment = {
   id: string;
   title: string;
@@ -62,6 +69,34 @@ export type Appointment = {
   place: string | null;
   notes: string | null;
   status: 'upcoming' | 'done' | 'cancelled';
+  doctor: string | null;
+  specialty: string | null;
+  phone: string | null;
+  kind: AppointmentKind;
+};
+
+export type AppointmentInput = {
+  title: string;
+  starts_at: string;
+  place?: string;
+  notes?: string;
+  doctor?: string;
+  specialty?: string;
+  phone?: string;
+  kind?: AppointmentKind;
+};
+
+export type BloodGroup = 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
+
+/** Facts the person keeps to hand. Shown back as typed; nothing reads or judges them. */
+export type MedicalInfo = {
+  height_cm: number | null;
+  birth_date: string | null;
+  blood_group: BloodGroup | null;
+  allergies: string[];
+  conditions: string[];
+  emergency_contact: { name: string; phone: string; relation: string | null } | null;
+  updated_at?: string | null;
 };
 
 export type Tip = { key: string; title: string; why: string; source: 'ai' | 'rule' };
@@ -123,6 +158,9 @@ export type Medication = {
   missed_alert: boolean;
   active: boolean;
   needs_refill: boolean;
+  purpose: string | null;
+  prescribed_by: string | null;
+  instructions: string | null;
   last_7_days: DayMark[];
 };
 
@@ -134,6 +172,10 @@ export type LogInput = {
   logged_at?: string;
   sleep_start?: string;
   quality?: number;
+  systolic?: number;
+  diastolic?: number;
+  unit?: 'mg/dL' | 'mmol/L' | 'C' | 'F';
+  context?: SugarContext;
 };
 
 export type MedicationInput = {
@@ -145,6 +187,9 @@ export type MedicationInput = {
   pills_left?: number | null;
   refill_at?: number | null;
   missed_alert?: boolean;
+  purpose?: string | null;
+  prescribed_by?: string | null;
+  instructions?: string | null;
 };
 
 const KEYS = ['health'];
@@ -195,6 +240,8 @@ export function useHealthWeek(enabled: boolean) {
 const LOGGED: Record<LogKind, string> = {
   water: 'Water logged', meal: 'Meal logged', sleep: 'Sleep logged', exercise: 'Exercise logged',
   weight: 'Weight logged', mood: 'Mood logged', steps: 'Steps logged',
+  blood_pressure: 'Blood pressure saved', pulse: 'Pulse saved', blood_sugar: 'Blood sugar saved',
+  temperature: 'Temperature saved',
 };
 
 export function useAddLog() {
@@ -279,7 +326,7 @@ export function useAddAppointment() {
   const refresh = useRefresh();
   return useMutation({
     meta: { success: 'Appointment added' },
-    mutationFn: (body: { title: string; starts_at: string; place?: string; notes?: string }) =>
+    mutationFn: (body: AppointmentInput) =>
       api.post<Appointment>('/api/v1/health/appointments', body).then((r) => r.data),
     onSuccess: refresh,
   });
@@ -304,6 +351,37 @@ export function useDeleteAppointment() {
     meta: { success: 'Appointment removed' },
     mutationFn: (id: string) => api.delete(`/api/v1/health/appointments/${id}`),
     onSuccess: refresh,
+  });
+}
+
+/** Vitals typed in over the last `days` days, newest first. */
+export function useVitals(enabled: boolean, days = 90) {
+  return useQuery({
+    queryKey: ['health', 'vitals', days],
+    enabled,
+    queryFn: () =>
+      api.get<HealthLog[]>('/api/v1/health/logs', {
+        params: { days, kind: VITAL_KINDS },
+        // ?kind=pulse&kind=blood_pressure, the way the server reads a list
+        paramsSerializer: { indexes: null },
+      }).then((r) => r.data),
+  });
+}
+
+export function useMedicalInfo(enabled: boolean) {
+  return useQuery({
+    queryKey: ['health', 'medical'],
+    enabled,
+    queryFn: () => api.get<MedicalInfo>('/api/v1/health/medical').then((r) => r.data),
+  });
+}
+
+export function useSaveMedicalInfo() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Medical info saved' },
+    mutationFn: (body: Omit<MedicalInfo, 'updated_at'>) => api.put<MedicalInfo>('/api/v1/health/medical', body).then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['health', 'medical'], data),
   });
 }
 

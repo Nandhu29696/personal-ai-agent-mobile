@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { PagedList } from '@/components/pager';
 import { Button, Card, LoadError, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
@@ -18,6 +18,7 @@ import {
   useUpdateAppointment,
   useUpdateMedication,
   type Appointment,
+  type AppointmentKind,
   type DayMark,
   type Medication,
 } from '@/core/health';
@@ -32,6 +33,14 @@ const ROSE_SOFT = AGENTS.health.soft;
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const KINDS: { key: AppointmentKind; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { key: 'checkup', label: 'Check-up', icon: 'medkit-outline' },
+  { key: 'test', label: 'Test or scan', icon: 'flask-outline' },
+  { key: 'dental', label: 'Dental', icon: 'happy-outline' },
+  { key: 'eye', label: 'Eye', icon: 'eye-outline' },
+  { key: 'other', label: 'Other', icon: 'calendar-outline' },
+];
 
 const confirm = (title: string, message: string, onYes: () => void) => confirmAction(title, message, 'Remove', onYes);
 
@@ -62,10 +71,45 @@ function Field(props: React.ComponentProps<typeof TextInput> & { label: string }
   );
 }
 
+function Detail({ icon, text: value }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }) {
+  return (
+    <View style={styles.detail}>
+      <Ionicons name={icon} size={14} color={colors.muted} />
+      <Text style={[text.muted, { flexShrink: 1 }]}>{value}</Text>
+    </View>
+  );
+}
+
+/** What it's for, who prescribed it, and how to take it: edited in place on the card. */
+function MedicineDetails({ med, onDone }: { med: Medication; onDone: () => void }) {
+  const update = useOneAtATime(useUpdateMedication());
+  const [purpose, setPurpose] = useState(med.purpose ?? '');
+  const [instructions, setInstructions] = useState(med.instructions ?? '');
+  const [by, setBy] = useState(med.prescribed_by ?? '');
+  const save = () => update.mutate({
+    id: med.id,
+    changes: { purpose: purpose.trim() || null, instructions: instructions.trim() || null, prescribed_by: by.trim() || null },
+  }, { onSuccess: onDone });
+  return (
+    <View style={styles.editBox}>
+      <View style={styles.wrap}>
+        <Field label="What it’s for" value={purpose} onChangeText={setPurpose} placeholder="Blood pressure" maxLength={120} />
+        <Field label="How to take it" value={instructions} onChangeText={setInstructions} placeholder="With food" maxLength={200} />
+        <Field label="Prescribed by" value={by} onChangeText={setBy} placeholder="Dr Rao" maxLength={120} />
+      </View>
+      <View style={[styles.wrap, { justifyContent: 'flex-end' }]}>
+        <Button label="Cancel" variant="secondary" onPress={onDone} />
+        <Button label={update.isPending ? 'Saving…' : 'Save details'} icon="checkmark" disabled={update.isPending} onPress={save} />
+      </View>
+    </View>
+  );
+}
+
 function MedicationCard({ med }: { med: Medication }) {
   const update = useUpdateMedication();
   const remove = useDeleteMedication();
   const [count, setCount] = useState('');
+  const [editing, setEditing] = useState(false);
   const stock = med.pills_left;
   const pct = stock != null ? Math.min(1, stock / Math.max(stock, (med.refill_at ?? 0) * 4, 30)) : 0;
   return (
@@ -77,9 +121,20 @@ function MedicationCard({ med }: { med: Medication }) {
         <View style={{ flex: 1, minWidth: 160 }}>
           <Text style={styles.medName}>{med.name}{med.dose ? <Text style={text.muted}>  {med.dose}</Text> : null}</Text>
           <Text style={text.muted}>{schedule(med)}</Text>
+          {(med.purpose || med.instructions || med.prescribed_by) && (
+            <View style={styles.details}>
+              {!!med.purpose && <Detail icon="information-circle-outline" text={`For ${med.purpose}`} />}
+              {!!med.instructions && <Detail icon="restaurant-outline" text={med.instructions} />}
+              {!!med.prescribed_by && <Detail icon="person-outline" text={`Prescribed by ${med.prescribed_by}`} />}
+            </View>
+          )}
         </View>
         {!med.active && <Pill label="Paused" color={colors.body} bg={colors.chip} />}
         {med.needs_refill && med.active && <Pill label="Refill soon" color={colors.warn} bg={colors.warnSoft} />}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit details of ${med.name}`}
+          onPress={() => setEditing(!editing)} style={styles.round}>
+          <Ionicons name={editing ? 'close' : 'create-outline'} size={17} color={colors.body} />
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={med.active ? `Pause ${med.name}` : `Resume ${med.name}`}
           onPress={() => update.mutate({ id: med.id, changes: { active: !med.active } })} style={styles.round}>
           <Ionicons name={med.active ? 'pause-outline' : 'play-outline'} size={17} color={colors.body} />
@@ -89,6 +144,8 @@ function MedicationCard({ med }: { med: Medication }) {
           <Ionicons name="trash-outline" size={17} color={colors.danger} />
         </Pressable>
       </View>
+
+      {editing && <MedicineDetails med={med} onDone={() => setEditing(false)} />}
 
       <View style={styles.medBody}>
         <View style={{ gap: 8, flex: 1, minWidth: 220 }}>
@@ -136,6 +193,9 @@ function AddMedication({ onDone }: { onDone?: () => void }) {
   const [warnAt, setWarnAt] = useState('');
   const [end, setEnd] = useState('');
   const [missed, setMissed] = useState(true);
+  const [purpose, setPurpose] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [by, setBy] = useState('');
 
   const addTime = () => {
     if (!HHMM.test(newTime)) return toast.error('Use a 24-hour time, like 08:00 or 20:30');
@@ -150,10 +210,12 @@ function AddMedication({ onDone }: { onDone?: () => void }) {
     add.mutate({
       name: name.trim(), dose: dose.trim() || null, times, weekdays: days,
       end_date: end || null, pills_left: pills ? Number(pills) : null, refill_at: warnAt ? Number(warnAt) : null,
-      missed_alert: missed,
+      missed_alert: missed, purpose: purpose.trim() || null, instructions: instructions.trim() || null,
+      prescribed_by: by.trim() || null,
     }, {
       onSuccess: () => {
         setName(''); setDose(''); setTimes(['08:00']); setPills(''); setWarnAt(''); setEnd('');
+        setPurpose(''); setInstructions(''); setBy('');
         onDone?.();
       },
     });
@@ -163,7 +225,12 @@ function AddMedication({ onDone }: { onDone?: () => void }) {
     <Card style={{ padding: 20, gap: 16 }}>
       <Text style={styles.cardTitle}>Add a medicine</Text>
       <Field label="Name" value={name} onChangeText={setName} placeholder="Vitamin D" maxLength={120} />
-      <Field label="Dose, as on the label" value={dose} onChangeText={setDose} placeholder="1 tablet with food" maxLength={120} />
+      <Field label="Dose, as on the label" value={dose} onChangeText={setDose} placeholder="1 tablet" maxLength={120} />
+      <View style={styles.wrap}>
+        <Field label="What it’s for (optional)" value={purpose} onChangeText={setPurpose} placeholder="Blood pressure" maxLength={120} />
+        <Field label="How to take it (optional)" value={instructions} onChangeText={setInstructions} placeholder="With food" maxLength={200} />
+      </View>
+      <Field label="Prescribed by (optional)" value={by} onChangeText={setBy} placeholder="Dr Rao" maxLength={120} />
       <View style={{ gap: 8 }}>
         <Text style={styles.label}>Times</Text>
         <View style={styles.wrap}>
@@ -187,7 +254,7 @@ function AddMedication({ onDone }: { onDone?: () => void }) {
           {DAYS.map((d, i) => {
             const on = days.includes(i);
             return (
-              <Pressable key={DAY_NAMES[i]} accessibilityRole="checkbox" accessibilityLabel={DAY_NAMES[i]} accessibilityState={{ checked: on }}
+              <Pressable key={DAY_NAMES[i]} accessibilityRole="checkbox" accessibilityLabel={DAY_NAMES[i]} aria-checked={on}
                 onPress={() => setDays(on ? days.filter((x) => x !== i) : [...days, i].sort())}
                 style={[styles.day, on && styles.dayOn]}>
                 <Text style={[styles.dayText, on && { color: '#fff' }]}>{d}</Text>
@@ -217,9 +284,11 @@ function AppointmentRow({ appt, last }: { appt: Appointment; last: boolean }) {
   const remove = useDeleteAppointment();
   const d = new Date(appt.starts_at);
   const upcoming = appt.status === 'upcoming';
+  const kind = KINDS.find((k) => k.key === appt.kind) ?? KINDS[KINDS.length - 1];
+  const who = [appt.doctor, appt.specialty].filter(Boolean).join(' · ');
   return (
     <Row last={last}>
-      <View style={[styles.dateBox, !upcoming && { backgroundColor: colors.chip }]}>
+      <View style={[styles.dateBox, !upcoming && { backgroundColor: colors.chip }]} accessibilityLabel={kind.label}>
         <Text style={[styles.dateMon, !upcoming && { color: colors.body }]}>{d.toLocaleDateString([], { month: 'short' }).toUpperCase()}</Text>
         <Text style={[styles.dateDay, !upcoming && { color: colors.body }]}>{d.getDate()}</Text>
       </View>
@@ -229,6 +298,19 @@ function AppointmentRow({ appt, last }: { appt: Appointment; last: boolean }) {
           {d.toLocaleDateString([], { weekday: 'short' })} {timeOf(appt.starts_at)}{appt.place ? ` · ${appt.place}` : ''}
           {!upcoming ? ` · ${appt.status === 'done' ? 'Done' : 'Cancelled'}` : ''}
         </Text>
+        {(!!who || appt.kind !== 'other') && (
+          <View style={styles.detail}>
+            <Ionicons name={kind.icon} size={14} color={colors.muted} />
+            <Text style={[text.muted, { flexShrink: 1 }]}>{[appt.kind !== 'other' ? kind.label : null, who || null].filter(Boolean).join(' · ')}</Text>
+          </View>
+        )}
+        {!!appt.phone && (
+          <Pressable accessibilityRole="link" accessibilityLabel={`Call ${appt.doctor ?? appt.title}`}
+            onPress={() => void Linking.openURL(`tel:${appt.phone!.replace(/[^0-9+]/g, '')}`)} style={styles.detail}>
+            <Ionicons name="call-outline" size={14} color={colors.accentDark} />
+            <Text style={styles.phone}>{appt.phone}</Text>
+          </Pressable>
+        )}
         {!!appt.notes && <Text style={text.muted}>{appt.notes}</Text>}
       </View>
       {upcoming ? (
@@ -260,25 +342,59 @@ function AddAppointment() {
   const [time, setTime] = useState('');
   const [place, setPlace] = useState('');
   const [notes, setNotes] = useState('');
+  const [doctor, setDoctor] = useState('');
+  const [specialty, setSpecialty] = useState('');
+  const [phone, setPhone] = useState('');
+  const [kind, setKind] = useState<AppointmentKind>('other');
   const save = () => {
     if (!title.trim()) return toast.error('What is the appointment?');
+    if (phone.trim() && !/^[0-9+()\-. ]{3,30}$/.test(phone.trim())) return toast.error('The phone number can have digits, spaces and + ( ) - only');
     if (!ISO_DATE.test(date) || !HHMM.test(time)) return toast.error('Date as YYYY-MM-DD and time as HH:MM');
     const [y, mo, da] = date.split('-').map(Number);
     const [h, mi] = time.split(':').map(Number);
     const starts = new Date(y, mo - 1, da, h, mi);
     if (Number.isNaN(starts.getTime())) return toast.error('That date doesn’t exist');
-    add.mutate({ title: title.trim(), starts_at: starts.toISOString(), place: place.trim() || undefined, notes: notes.trim() || undefined },
-      { onSuccess: () => { setTitle(''); setDate(''); setTime(''); setPlace(''); setNotes(''); } });
+    add.mutate({
+      title: title.trim(), starts_at: starts.toISOString(), place: place.trim() || undefined, notes: notes.trim() || undefined,
+      doctor: doctor.trim() || undefined, specialty: specialty.trim() || undefined, phone: phone.trim() || undefined, kind,
+    }, {
+      onSuccess: () => {
+        setTitle(''); setDate(''); setTime(''); setPlace(''); setNotes('');
+        setDoctor(''); setSpecialty(''); setPhone(''); setKind('other');
+      },
+    });
   };
   return (
     <Card style={{ padding: 20, gap: 14 }}>
       <Text style={styles.cardTitle}>Add an appointment</Text>
       <Field label="What" value={title} onChangeText={setTitle} placeholder="Dentist check-up" maxLength={120} />
+      <View style={{ gap: 8 }}>
+        <Text style={styles.label}>Type</Text>
+        <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Type">
+          {KINDS.map((k) => {
+            const on = kind === k.key;
+            return (
+              <Pressable key={k.key} accessibilityRole="radio" aria-checked={on} onPress={() => setKind(k.key)}
+                style={[styles.kindChip, on && styles.kindChipOn]}>
+                <Ionicons name={k.icon} size={14} color={on ? '#fff' : colors.body} />
+                <Text style={[styles.kindText, on && { color: '#fff' }]}>{k.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
       <View style={styles.wrap}>
         <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-12-05" maxLength={10} />
         <Field label="Time (HH:MM)" value={time} onChangeText={setTime} placeholder="10:30" maxLength={5} />
       </View>
-      <Field label="Where (optional)" value={place} onChangeText={setPlace} maxLength={200} />
+      <View style={styles.wrap}>
+        <Field label="Doctor or clinic (optional)" value={doctor} onChangeText={setDoctor} placeholder="Dr Mehta" maxLength={120} />
+        <Field label="Speciality (optional)" value={specialty} onChangeText={setSpecialty} placeholder="Dentistry" maxLength={80} />
+      </View>
+      <View style={styles.wrap}>
+        <Field label="Where (optional)" value={place} onChangeText={setPlace} maxLength={200} />
+        <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+44 20 7946 0000" maxLength={30} />
+      </View>
       <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="No food after 10 pm" maxLength={500} />
       <Text style={text.muted}>You’ll get a reminder the evening before and an hour before.</Text>
       <Button label={add.isPending ? 'Saving…' : 'Save appointment'} icon="calendar-outline" disabled={add.isPending} onPress={save} />
@@ -377,4 +493,11 @@ const styles = StyleSheet.create({
   dateBox: { width: 50, height: 54, borderRadius: 14, backgroundColor: ROSE_SOFT, alignItems: 'center', justifyContent: 'center' },
   dateMon: { fontSize: 11, fontWeight: '700', color: '#7d2239', letterSpacing: 0.6 },
   dateDay: { fontSize: 19, fontWeight: '700', color: '#7d2239', lineHeight: 21 },
+  details: { gap: 3, marginTop: 4 },
+  detail: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  phone: { fontSize: 13, fontWeight: '600', color: colors.accentDark },
+  editBox: { gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.bg },
+  kindChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  kindChipOn: { backgroundColor: colors.fg, borderColor: colors.fg },
+  kindText: { fontSize: 12, fontWeight: '600', color: colors.body },
 });

@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { PageTop, Pager, usePaged } from '@/components/pager';
+import { InboxWindow } from '@/components/inbox-window';
 import { Button, Card, Chip, go, LoadError, Pill, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { connectGoogle } from '@/core/connect';
@@ -197,6 +198,7 @@ function EmailDesktop() {
             );
           })}
           {o?.last_error && <Text style={[styles.error, { paddingHorizontal: 14 }]}>Last check failed: {o.last_error}</Text>}
+          {!compact && <InboxWindow overview={o} />}
         </View>
 
         <View style={[desk.panes, compact && desk.panesCompact]}>
@@ -210,7 +212,7 @@ function EmailDesktop() {
             <View style={desk.empty}>
               <Ionicons name="mail-open-outline" size={28} color={PURPLE} />
               <Text style={text.strong}>Nothing here</Text>
-              <Text style={text.muted}>{nav === 'all' ? 'No email from the last 14 days yet.' : 'Nothing in this group from the last week.'}</Text>
+              <Text style={text.muted}>{nav === 'all' ? `No email from the last ${o?.sync_days ?? 14} days yet.` : 'Nothing in this group from the last week.'}</Text>
             </View>
           ) : paged.shown.map((m) => {
             const active = open?.gmail_id === m.gmail_id;
@@ -254,6 +256,7 @@ function EmailDesktop() {
         </Card>
         </View>
       </View>
+      {compact && <Card style={{ maxWidth: 420 }}><InboxWindow overview={o} /></Card>}
     </Screen>
   );
 }
@@ -308,7 +311,7 @@ function EmailMobile() {
           ) : messages.isError ? (
             <LoadError what="your email" error={messages.error} onRetry={() => void messages.refetch()} />
           ) : !messages.data?.length ? (
-            <Text style={text.muted}>{category ? 'Nothing in this group from the last week.' : 'No email from the last 14 days yet.'}</Text>
+            <Text style={text.muted}>{category ? 'Nothing in this group from the last week.' : `No email from the last ${o?.sync_days ?? 14} days yet.`}</Text>
           ) : (
             <Card>
               <PageTop paged={paged} />
@@ -335,6 +338,7 @@ function EmailMobile() {
               <Pager paged={paged} noun="emails" />
             </Card>
           )}
+          <Card><InboxWindow overview={o} /></Card>
           <Text style={[text.muted, { textAlign: 'center' }]}>Personal AI Agent reads and drafts. It never sends email.</Text>
         </>
       )}

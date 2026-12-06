@@ -481,6 +481,8 @@ export type EmailOverview = {
   ai_enabled: boolean;
   /** Minutes between Gmail checks, from the server's .env. */
   sync_interval_minutes?: number;
+  /** Days of inbox mail fetched and kept (the person's choice, 1 to 30). */
+  sync_days?: number;
 };
 
 export type EmailMessage = {
@@ -533,6 +535,21 @@ export const useThreadSummary = (threadId: string | null) =>
     enabled: !!threadId,
     retry: false,
   });
+
+/** How many days of inbox mail to fetch and keep. Fewer removes older mail at once; more
+ * fetches the longer window at the next check. */
+export function useEmailSyncDays() {
+  const qc = useQueryClient();
+  return useMutation({
+    ...optimistic<number, EmailOverview>(qc, { queryKey: ['email', 'overview'], exact: true }, (o, days) => ({ ...o, sync_days: days })),
+    meta: { success: (days: number) => `Keeping the last ${days} day${days === 1 ? '' : 's'} of mail` },
+    mutationFn: (days: number) => api.put<EmailOverview>('/api/v1/email/settings', { sync_days: days }).then((r) => r.data),
+    onSuccess: (data) => {
+      qc.setQueryData<EmailOverview>(['email', 'overview'], (o) => ({ ...o, ...data }));
+      void qc.invalidateQueries({ queryKey: ['email', 'messages'] });
+    },
+  });
+}
 
 export function useSyncEmail() {
   const qc = useQueryClient();

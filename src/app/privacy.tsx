@@ -18,7 +18,7 @@ export default function Privacy() {
         'Sign-in sessions (device name and times): to keep you signed in and let you sign out other devices.',
         'Tasks, reminders, trips, saved places, news interests and alert settings: to provide each assistant.',
         'If you turn on WhatsApp alerts: your phone number.',
-        'If you connect Gmail: sender, subject, date, labels and a short snippet of recent messages, plus summaries, for 30 days. Never the full body.',
+        'If you connect Gmail: sender, subject, date, labels and a short snippet of recent messages, plus summaries, for the number of days you choose (3, 7, 14 or 30; 14 unless you change it). Never the full body.',
         'If you connect Google Calendar or Gmail: access tokens, encrypted with AES-256-GCM.',
         'A log of security events, such as a password change.',
       ]} />

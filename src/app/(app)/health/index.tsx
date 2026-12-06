@@ -93,6 +93,7 @@ function Goals({ initial, onSave, saving, cta, extra }: {
   const [steps, setSteps] = useState(String(initial.steps_goal));
   const [brief, setBrief] = useState(initial.include_in_brief);
   const [ai, setAi] = useState(initial.ai_tips);
+  const [details, setDetails] = useState(initial.alert_details);
   const save = () => {
     const water_goal_ml = Math.round(Number(water) * 1000);
     const sleep_goal_min = Math.round(Number(sleep) * 60);
@@ -102,7 +103,7 @@ function Goals({ initial, onSave, saving, cta, extra }: {
     if (!(exercise_goal_min >= 0 && exercise_goal_min <= 600)) return toast.error('Exercise goal: up to 600 minutes');
     const steps_goal = Math.round(Number(steps));
     if (!(steps_goal >= 500 && steps_goal <= 50000)) return toast.error('Steps goal: 500 to 50,000');
-    onSave({ water_goal_ml, sleep_goal_min, exercise_goal_min, steps_goal, include_in_brief: brief, ai_tips: ai });
+    onSave({ water_goal_ml, sleep_goal_min, exercise_goal_min, steps_goal, include_in_brief: brief, ai_tips: ai, alert_details: details });
   };
   return (
     <View style={{ gap: 14 }}>
@@ -118,6 +119,9 @@ function Goals({ initial, onSave, saving, cta, extra }: {
         <Toggle label="Use AI for suggestions and typed notes"
           note="Off: suggestions come from simple rules on this server and nothing is sent to an AI model. On: the AI sees your daily totals (never medicine names or notes) for suggestions, and reads what you type to log."
           value={ai} onChange={setAi} />
+        <Toggle label="Show details in alerts"
+          note="Off: alerts say “Time for your medicine” or “Health appointment in 1 hour”, and the names stay in the app. Alerts can show on a locked screen, so leave this off if others see your phone."
+          value={details} onChange={setDetails} />
       </Card>
       {extra}
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
@@ -640,6 +644,7 @@ function Today({ profile }: { profile: HealthProfile }) {
       <View style={styles.inline}>
         <Fit><Button label="Weekly report" icon="document-text-outline" variant="secondary" onPress={() => router.push('/health/report')} /></Fit>
         <Fit><Button label="Workout plan" icon="barbell-outline" variant="secondary" onPress={() => router.push('/health/workout')} /></Fit>
+        <Fit><Button label="Health records" icon="folder-open-outline" variant="secondary" onPress={() => router.push('/health/records')} /></Fit>
       </View>
       <PlainWords aiOn={profile.ai_tips} />
       <QuickLog />
