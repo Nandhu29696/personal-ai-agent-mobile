@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Backdrop } from '@/components/backdrop';
+import { GoogleWebButton } from '@/components/google-web-button';
 import { useAuth } from '@/core/auth-store';
 import { isGoogleSignInAvailable } from '@/core/google';
 import { useResponsive } from '@/core/responsive';
@@ -110,17 +111,19 @@ export default function Login() {
             <View style={styles.line} /><Text style={styles.or}>or</Text><View style={styles.line} />
           </View>
 
-          <Pressable accessibilityRole="button" disabled={busy || !googleReady} onPress={signInWithGoogle}
-            style={({ pressed }) => [styles.google, (pressed || busy || !googleReady) && { opacity: 0.6 }]}>
-            <View style={styles.g}><Text style={styles.gText}>G</Text></View>
-            <Text style={styles.googleText}>Continue with Google</Text>
-          </Pressable>
-          {!googleReady && (
-            <Text style={styles.note}>
-              {Platform.OS === 'web'
-                ? 'Google sign-in is available in the iOS and Android apps. On web, use your email and password.'
-                : 'Google sign-in needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in mobile/.env.'}
-            </Text>
+          {Platform.OS === 'web' ? (
+            <GoogleWebButton onToken={(t) => void signInWithGoogle(t)} disabled={busy} />
+          ) : (
+            <>
+              <Pressable accessibilityRole="button" disabled={busy || !googleReady} onPress={() => void signInWithGoogle()}
+                style={({ pressed }) => [styles.google, (pressed || busy || !googleReady) && { opacity: 0.6 }]}>
+                <View style={styles.g}><Text style={styles.gText}>G</Text></View>
+                <Text style={styles.googleText}>Continue with Google</Text>
+              </Pressable>
+              {!googleReady && (
+                <Text style={styles.note}>Google sign-in needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in mobile/.env.</Text>
+              )}
+            </>
           )}
           {__DEV__ && (
             <Pressable accessibilityRole="button" disabled={busy} onPress={devLogin} style={styles.dev}>

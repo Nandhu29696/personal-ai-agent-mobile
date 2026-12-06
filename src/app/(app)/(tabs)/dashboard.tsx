@@ -371,7 +371,12 @@ export default function Dashboard() {
         <ForYouPanel style={wide ? { flex: 1 } : undefined} />
       </View>
 
-      {(schedule.length > 0 || connectCalendar) && (
+      {agenda.isError && !agenda.data ? (
+        <>
+          <SectionTitle>Today’s schedule</SectionTitle>
+          <LoadError what="today’s schedule" error={agenda.error} onRetry={() => void agenda.refetch()} />
+        </>
+      ) : (schedule.length > 0 || connectCalendar) && (
         <>
           <SectionTitle>Today’s schedule</SectionTitle>
           {schedule.length > 0 && (

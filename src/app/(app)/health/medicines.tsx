@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { PagedList } from '@/components/pager';
-import { Button, Card, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
-import { errorMessage } from '@/core/api';
+import { Button, Card, LoadError, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
 import {
   HHMM,
   timeOf,
@@ -319,7 +318,7 @@ export default function Medicines() {
         <View style={[styles.column, { flex: 3 }]}>
           <SectionTitle>Medicines</SectionTitle>
           {meds.isLoading ? <ActivityIndicator color={colors.accent} />
-            : meds.isError ? <Text style={styles.error}>{errorMessage(meds.error)}</Text>
+            : meds.isError ? <LoadError what="your medicines" error={meds.error} onRetry={() => void meds.refetch()} />
               : meds.data?.length ? <PagedList items={meds.data} noun="medicines" card={false} render={(m) => <MedicationCard key={m.id} med={m} />} />
                 : <Card style={{ padding: 18 }}><Text style={text.body}>No medicines yet. Add one to get reminders.</Text></Card>}
           {!!meds.data?.length && (
@@ -335,6 +334,7 @@ export default function Medicines() {
 
           <SectionTitle>Appointments</SectionTitle>
           {appts.isLoading ? <ActivityIndicator color={colors.accent} />
+            : appts.isError ? <LoadError what="your appointments" error={appts.error} onRetry={() => void appts.refetch()} />
             : appts.data?.length ? (
               <PagedList items={appts.data} noun="appointments" render={(a, last) => <AppointmentRow key={a.id} appt={a} last={last} />} />
             ) : <Card style={{ padding: 18 }}><Text style={text.body}>No appointments yet.</Text></Card>}

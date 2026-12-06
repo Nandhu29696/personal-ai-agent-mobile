@@ -116,8 +116,11 @@ function QuickAdd({ inputRef }: { inputRef: React.RefObject<ComponentRef<typeof 
   );
 }
 
-function Detail({ task, onClose }: { task: Task; onClose: () => void }) {
-  const update = useUpdateTask();
+function Detail({ task, onClose, onChanged }: { task: Task; onClose: () => void; onChanged: (t: Task) => void }) {
+  const updateTask = useUpdateTask();
+  // Each change hands back the saved task, so the panel stays open (and up to date) even
+  // when the change moves the task out of the list on screen (completed, or a new due date).
+  const update = { ...updateTask, mutate: (v: Parameters<typeof updateTask.mutate>[0]) => updateTask.mutate(v, { onSuccess: onChanged }) };
   const remove = useDeleteTask();
   const remind = useProposeReminder();
   const [title, setTitle] = useState(task.title);
@@ -205,7 +208,12 @@ export function TasksDesktop() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const rows = useMemo(() => tasks.data ?? [], [tasks.data]);
-  const open = rows.find((t) => t.id === params.task) ?? null;
+  // The open task: from this list, else the last saved copy (a change can move it out of
+  // this view; the panel shouldn't vanish while you're working on it).
+  const [kept, setKept] = useState<Task | null>(null);
+  const listed = rows.find((t) => t.id === params.task) ?? null;
+  if (listed && listed !== kept) setKept(listed);
+  const open = listed ?? (params.task && kept?.id === params.task ? kept : null);
   // Fit the table to the window: drop the less important columns before anything is cut off.
   const { width } = useResponsive();
   const cols = {
@@ -290,6 +298,7 @@ export function TasksDesktop() {
               )}
               <Chip label="Delete" icon="trash-outline" tone="danger" disabled={bulk.isPending} onPress={() => {
                 if (globalThis.confirm?.(`Delete ${selected.size} task${selected.size > 1 ? 's' : ''}?`)) {
+                  if (params.task && selected.has(params.task)) openTask(undefined);
                   bulk.mutate({ ids: [...selected], action: 'delete' }, { onSettled: () => setSelected(new Set()) });
                 }
               }} />
@@ -363,7 +372,7 @@ export function TasksDesktop() {
                   )}
                   <View style={styles.colAct}>
                     <Pressable accessibilityRole="button" accessibilityLabel={t.status === 'done' ? `Reopen ${t.title}` : `Complete ${t.title}`}
-                      onPress={() => update.mutate({ id: t.id, done: t.status !== 'done' })} hitSlop={6}
+                      onPress={() => update.mutate({ id: t.id, done: t.status !== 'done' }, { onSuccess: (saved) => { if (saved.id === params.task) setKept(saved); } })} hitSlop={6}
                       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.rowBtn, hovered && { backgroundColor: colors.accentSoft }]}>
                       <Ionicons name={t.status === 'done' ? 'arrow-undo-outline' : 'checkmark'} size={17} color={colors.accentDark} />
                     </Pressable>
@@ -375,7 +384,7 @@ export function TasksDesktop() {
           </Card>
         </View>
 
-        {open && <View style={[styles.detailCol, width < XL_MIN && styles.detailColNarrow]}><Detail key={open.id} task={open} onClose={() => openTask(undefined)} /></View>}
+        {open && <View style={[styles.detailCol, width < XL_MIN && styles.detailColNarrow]}><Detail key={open.id} task={open} onClose={() => openTask(undefined)} onChanged={setKept} /></View>}
       </View>
     </Screen>
   );

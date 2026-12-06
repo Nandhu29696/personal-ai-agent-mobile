@@ -394,3 +394,22 @@ test('a list longer than five rows shows five at a time with a pager', async ({ 
   await expect(page.getByText(/6–7 of 7/)).toBeVisible();
   await expect(page.getByText('Paged task 1', { exact: true })).toHaveCount(0);
 });
+
+test('completing the open task keeps its details on screen', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the detail panel is the wide layout');
+  let done = false;
+  const task = () => ({
+    id: 't1', title: 'Send the invoice', notes: null, due_at: null, priority: 'normal',
+    status: done ? 'done' : 'open', source_agent: 'user', completed_at: null,
+  });
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await fakeApi(page, {
+    // Once done it leaves the Today list, as on the real server.
+    'GET /api/v1/tasks': () => (done ? [] : [task()]),
+    'PATCH /api/v1/tasks/t1': () => { done = true; return task(); },
+  });
+  await page.goto('/tasks?task=t1');
+  await page.getByRole('button', { name: 'Mark as complete' }).click();
+  await expect(page.getByRole('button', { name: 'Mark as open' })).toBeVisible();
+  await expect(page.getByLabel('Task notes')).toBeVisible();
+});

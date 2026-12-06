@@ -27,7 +27,7 @@ export default defineConfig({
   webServer: {
     command: `npx expo start --web --port ${PORT}`,
     url: `http://localhost:${PORT}`,
-    env: { CI: '1', EXPO_PUBLIC_API_BASE_URL: 'http://api.test' },
+    env: { CI: '1', EXPO_PUBLIC_API_BASE_URL: 'http://api.test', EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 'test-client.apps.googleusercontent.com' },
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
   },

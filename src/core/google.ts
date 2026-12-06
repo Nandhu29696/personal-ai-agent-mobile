@@ -26,14 +26,16 @@ function load(): GoogleModule | null {
   return cached;
 }
 
+/** Phone apps: the native module. The website uses Google's own button (GoogleWebButton). */
 export function isGoogleSignInAvailable(): boolean {
+  if (Platform.OS === 'web') return !!GOOGLE_WEB_CLIENT_ID;
   return load() !== null;
 }
 
 /** Returns a Google ID token, or null if the user cancelled. */
 export async function getGoogleIdToken(): Promise<string | null> {
   if (Platform.OS === 'web') {
-    throw new Error('Google sign-in is only available in the iOS and Android apps.');
+    throw new Error('On the website, use the Continue with Google button.');
   }
   const mod = load();
   if (!mod) throw new Error('Google sign-in needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID and a development build.');

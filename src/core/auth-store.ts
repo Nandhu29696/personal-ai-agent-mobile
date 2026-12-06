@@ -33,7 +33,8 @@ type AuthState = {
   retrying: boolean;
   error: string | null;
   bootstrap: () => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  /** On the website Google's button supplies the ID token; the phone apps fetch their own. */
+  signInWithGoogle: (idToken?: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   devLogin: () => Promise<void>;
@@ -125,9 +126,9 @@ export const useAuth = create<AuthState>((set, get) => {
       }
     },
 
-    signInWithGoogle: () =>
+    signInWithGoogle: (given) =>
       run(async () => {
-        const idToken = await getGoogleIdToken();
+        const idToken = given ?? (await getGoogleIdToken());
         if (!idToken) return; // cancelled
         const { data } = await api.post<TokenPair>('/api/v1/auth/google', {
           id_token: idToken,
