@@ -375,3 +375,22 @@ test('after a failed log, logging again sends only what wasn’t saved', async (
   await expect.poll(() => api.calls.filter((c) => c.path === '/api/v1/health/logs').map((c) => (c.body as { kind: string }).kind))
     .toEqual(['water', 'exercise', 'exercise']);
 });
+
+test('a list longer than five rows shows five at a time with a pager', async ({ page }) => {
+  const task = (i: number) => ({
+    id: `t${i}`, title: `Paged task ${i}`, notes: null, due_at: null,
+    priority: 'normal', status: 'open', source_agent: 'task', completed_at: null,
+  });
+  await fakeApi(page, {
+    'GET /api/v1/tasks': (_body, req) => new URL(req.url()).searchParams.get('view') === 'overdue'
+      ? [] : Array.from({ length: 7 }, (_, i) => task(i + 1)),
+  });
+  await page.goto('/tasks');
+  await expect(page.getByText('Paged task 1', { exact: true })).toBeVisible();
+  await expect(page.getByText(/1–5 of 7/)).toBeVisible();
+  await expect(page.getByText('Paged task 6', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('Paged task 6', { exact: true })).toBeVisible();
+  await expect(page.getByText(/6–7 of 7/)).toBeVisible();
+  await expect(page.getByText('Paged task 1', { exact: true })).toHaveCount(0);
+});

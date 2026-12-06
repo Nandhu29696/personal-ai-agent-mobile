@@ -8,6 +8,7 @@ import { AgentGrid } from '@/components/agent-grid';
 import { AssistantBar } from '@/components/assistant-bar';
 import { ProfileButton } from '@/components/profile-menu';
 import { StatTile } from '@/components/stat-tile';
+import { PagedList } from '@/components/pager';
 import { Button, Card, Chip, go, IconButton, LoadError, Panel, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { VerifyEmailBanner } from '@/components/verify-banner';
 import { useInTopNav } from '@/components/web-shell';
@@ -374,17 +375,15 @@ export default function Dashboard() {
         <>
           <SectionTitle>Today’s schedule</SectionTitle>
           {schedule.length > 0 && (
-            <Card>
-              {schedule.map((it, i) => (
-                <Row key={it.key} last={i === schedule.length - 1}>
-                  <Text style={styles.time}>{formatTime(it.at)}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={text.strong}>{it.title}</Text>
-                    <Text style={text.muted}>{it.note}</Text>
-                  </View>
-                </Row>
-              ))}
-            </Card>
+            <PagedList items={schedule} noun="items" render={(it, last) => (
+              <Row key={it.key} last={last}>
+                <Text style={styles.time}>{formatTime(it.at)}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={text.strong}>{it.title}</Text>
+                  <Text style={text.muted}>{it.note}</Text>
+                </View>
+              </Row>
+            )} />
           )}
           {connectCalendar && (
             <View style={{ flexDirection: 'row' }}>

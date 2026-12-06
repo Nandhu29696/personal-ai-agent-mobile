@@ -113,7 +113,7 @@ export default function Travel() {
   const upcomingTrips = later.length > 0 && (
     <>
       <SectionTitle>Also coming up</SectionTitle>
-      <PagedList items={later} size={8} noun="trips" render={(t, last) => <TripRow key={t.id} trip={t} last={last} />} />
+      <PagedList items={later} noun="trips" render={(t, last) => <TripRow key={t.id} trip={t} last={last} />} />
     </>
   );
   const ideasPanel = !!ideas.data?.length && (
@@ -125,7 +125,7 @@ export default function Travel() {
   const pastTrips = past.length > 0 && (
     <>
       <SectionTitle>Past trips</SectionTitle>
-      <PagedList items={past} size={8} noun="trips" render={(t, last) => <TripRow key={t.id} trip={t} last={last} />} />
+      <PagedList items={past} noun="trips" render={(t, last) => <TripRow key={t.id} trip={t} last={last} />} />
     </>
   );
 

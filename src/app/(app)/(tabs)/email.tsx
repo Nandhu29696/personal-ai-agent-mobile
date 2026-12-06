@@ -161,7 +161,7 @@ function EmailDesktop() {
   const autoSyncing = useAutoSyncEmail(o);
   const list = messages.data ?? [];
   const open = list.find((m) => m.gmail_id === params.m) ?? null;
-  const paged = usePaged(list, 20, nav);
+  const paged = usePaged(list, undefined, nav);
 
   if (overview.isLoading || !connected) {
     return (
@@ -260,7 +260,7 @@ function EmailMobile() {
   const sync = useSyncEmail();
   const o = overview.data;
   const autoSyncing = useAutoSyncEmail(o);
-  const paged = usePaged(messages.data, 15, category);
+  const paged = usePaged(messages.data, undefined, category);
 
   return (
     <Screen

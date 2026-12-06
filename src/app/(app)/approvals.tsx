@@ -62,8 +62,8 @@ export default function Approvals() {
   const approvals = useApprovals();
   const reminders = useReminders();
   const cancel = useCancelReminder();
-  const waiting = usePaged(approvals.data, 10);
-  const scheduled = usePaged(reminders.data, 10);
+  const waiting = usePaged(approvals.data);
+  const scheduled = usePaged(reminders.data);
 
   return (
     <Screen width={wide ? 'full' : 'form'} back title="Approvals" subtitle="Nothing runs until you say so">

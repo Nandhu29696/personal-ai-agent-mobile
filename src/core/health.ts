@@ -348,6 +348,8 @@ export function useHealthReport(weeksBack: number) {
 export function useSyncHealth() {
   const refresh = useRefresh();
   return useMutation({
+    // Quiet: the automatic sync runs in the background; "Sync now" says how it went itself.
+    meta: { silent: true },
     mutationFn: (body: { source: SyncSource; items: SyncItem[] }) =>
       api.post<{ received: number; saved: number; last_synced_at: string }>('/api/v1/health/sync', body).then((r) => r.data),
     onSuccess: refresh,

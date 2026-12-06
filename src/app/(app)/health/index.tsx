@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { DevicesCard, VitalsCard } from '@/components/health-devices';
+import { PagedList } from '@/components/pager';
 import { Button, Card, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import {
@@ -70,7 +71,7 @@ function NumberField({ label, value, onChange, suffix, wide }: {
     <View style={styles.goalField}>
       <Text style={text.muted}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-        <TextInput accessibilityLabel={label} value={value} onChangeText={(v) => onChange(v.replace(/[^0-9.]/g, ''))}
+        <TextInput accessibilityLabel={label} value={value} onChangeText={(v) => onChange(v.replace(/,/g, '.').replace(/[^0-9.]/g, ''))}
           keyboardType="decimal-pad" style={[styles.goalInput, wide && { width: 72 }]} />
         <Text style={text.muted}>{suffix}</Text>
       </View>
@@ -650,7 +651,7 @@ function Today({ profile }: { profile: HealthProfile }) {
             </Pressable>
           </View>
           {t.doses.length ? (
-            <Card>{t.doses.map((d, i) => <DoseRow key={d.id} dose={d} last={i === t.doses.length - 1} />)}</Card>
+            <PagedList items={t.doses} noun="doses" render={(d, last) => <DoseRow key={d.id} dose={d} last={last} />} />
           ) : (
             <Card style={{ padding: 18, gap: 10 }}>
               <Text style={text.body}>No medicines scheduled today.</Text>

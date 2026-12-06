@@ -100,7 +100,7 @@ function UsersSection({ filter, setFilter }: { filter: string | null; setFilter:
   const [sort, setSort] = useState<Sort>({ key: 'created_at', asc: false });
   // Search once typing pauses, not on every letter.
   const search = useDebounced(q.trim());
-  const paging = useServerPaged(wide ? 20 : 10, `${search}|${filter}|${sort.key}|${sort.asc}`);
+  const paging = useServerPaged(undefined, `${search}|${filter}|${sort.key}|${sort.asc}`);
   const users = useAdminUsers(search, filter, { limit: paging.size, offset: paging.offset, sort });
   const paged = paging.info(users.data?.total);
   return (

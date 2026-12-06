@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { money, tokens } from '@/components/admin/agents';
 import { Box, DataRow, EmptyState } from '@/components/admin/shared';
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { StatTile } from '@/components/stat-tile';
 import { text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
@@ -50,6 +51,8 @@ export function AssistantSection() {
   const { wide } = useResponsive();
   const [days, setDays] = useState(7);
   const usage = useAssistantUsage(days);
+  const people = usePaged(usage.data?.top_users, undefined, days);
+  const recent = usePaged(usage.data?.recent, undefined, days);
   const u = usage.data;
 
   if (usage.isError) return <Text style={styles.error}>{errorMessage(usage.error)}</Text>;
@@ -89,8 +92,9 @@ export function AssistantSection() {
       </Box>
 
       <Box title="Who uses it most" right={<Text style={text.muted}>By tokens</Text>}>
-        {u.top_users.length ? u.top_users.map((p, i) => (
-          <DataRow key={p.user_id} last={i === u.top_users.length - 1}>
+        <PageTop paged={people} />
+        {people.total ? people.shown.map((p, i, all) => (
+          <DataRow key={p.user_id} last={i === all.length - 1 && people.pages === 1}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={text.strong} numberOfLines={1}>{p.name || p.email}</Text>
               {!!p.name && <Text style={text.muted} numberOfLines={1}>{p.email}</Text>}
@@ -99,9 +103,11 @@ export function AssistantSection() {
             <Text style={[text.body, styles.num, { minWidth: 110 }]}>{tokens(p.prompt_tokens + p.completion_tokens)} tokens</Text>
           </DataRow>
         )) : <EmptyState message="Nobody has used the assistant in this period." />}
+        <Pager paged={people} noun="people" />
       </Box>
 
       <Box title="Recent AI calls" right={<Text style={text.muted}>Last 30</Text>}>
+        <PageTop paged={recent} />
         {wide && !!u.recent.length && (
           <View style={styles.tableHead}>
             <Text style={[styles.th, { flex: 1.1 }]}>When</Text>
@@ -112,11 +118,12 @@ export function AssistantSection() {
             <Text style={[styles.th, styles.num, { flex: 0.7 }]}>Time</Text>
           </View>
         )}
-        {u.recent.length ? u.recent.map((c, i) => {
+        {recent.total ? recent.shown.map((c, i, all) => {
+          const last = i === all.length - 1 && recent.pages === 1;
           const step = c.step === 'lookup' ? `Looked up: ${c.tools.join(', ')}` : 'Reply';
           const when = new Date(c.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
           return wide ? (
-            <DataRow key={`${c.at}-${i}`} last={i === u.recent.length - 1}>
+            <DataRow key={`${c.at}-${i}`} last={last}>
               <Text style={[text.body, { flex: 1.1 }]}>{when}</Text>
               <Text style={[text.body, { flex: 1.3 }]} numberOfLines={1}>{c.user}</Text>
               <Text style={[text.body, { flex: 1.6 }]} numberOfLines={1}>{step}</Text>
@@ -125,7 +132,7 @@ export function AssistantSection() {
               <Text style={[text.body, styles.num, { flex: 0.7 }]}>{secs(c.latency_ms)}</Text>
             </DataRow>
           ) : (
-            <DataRow key={`${c.at}-${i}`} last={i === u.recent.length - 1}>
+            <DataRow key={`${c.at}-${i}`} last={last}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={text.strong} numberOfLines={1}>{step}</Text>
                 <Text style={text.muted}>{when} · {c.user}</Text>
@@ -134,6 +141,7 @@ export function AssistantSection() {
             </DataRow>
           );
         }) : <EmptyState message="No AI calls yet." />}
+        <Pager paged={recent} noun="calls" />
       </Box>
     </View>
   );

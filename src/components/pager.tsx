@@ -13,6 +13,9 @@ import { colors } from '@/core/theme';
  * the top of the list when the page changes.
  */
 
+/** Rows per page everywhere: a list with more than this many rows gets a pager. */
+export const PAGE_SIZE = 5;
+
 export type PageInfo = {
   page: number; pages: number; total: number; size: number;
   setPage: (n: number) => void; anchor: string; // id of the PageTop marker
@@ -37,7 +40,7 @@ function usePageState(resetKey: unknown) {
 }
 
 /** Pages over a list that is already loaded. */
-export function usePaged<T>(items: readonly T[] | undefined, size = 20, resetKey?: unknown): Paged<T> {
+export function usePaged<T>(items: readonly T[] | undefined, size = PAGE_SIZE, resetKey?: unknown): Paged<T> {
   const list = items ?? [];
   const { page: wanted, go, anchor } = usePageState(resetKey);
   const pages = Math.max(1, Math.ceil(list.length / size));
@@ -49,7 +52,7 @@ export function usePaged<T>(items: readonly T[] | undefined, size = 20, resetKey
 }
 
 /** Pages fetched from the server: use `offset` and `size` in the request, then `info(total)`. */
-export function useServerPaged(size = 25, resetKey?: unknown) {
+export function useServerPaged(size = PAGE_SIZE, resetKey?: unknown) {
   const { page, go, anchor } = usePageState(resetKey);
   return {
     page, offset: page * size, size,
@@ -122,7 +125,7 @@ const styles = StyleSheet.create({
  * A paged list in one go: `render(item, last)` draws a row (`last` is true for the final row
  * when there is no pager under it). Wrapped in a Card unless card is false.
  */
-export function PagedList<T>({ items, size = 10, noun, resetKey, card = true, render }: {
+export function PagedList<T>({ items, size = PAGE_SIZE, noun, resetKey, card = true, render }: {
   items: readonly T[]; size?: number; noun: string; resetKey?: unknown; card?: boolean;
   render: (item: T, last: boolean) => ReactNode;
 }) {

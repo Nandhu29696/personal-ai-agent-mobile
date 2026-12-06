@@ -115,7 +115,7 @@ function TaskRow({ task, last }: { task: Task; last: boolean }) {
 }
 
 function TaskList({ tasks, empty }: { tasks: Task[]; empty: string }) {
-  const paged = usePaged(tasks, 15);
+  const paged = usePaged(tasks);
   if (!tasks.length) return <Text style={[text.muted, { paddingVertical: 4 }]}>{empty}</Text>;
   return (
     <Card>

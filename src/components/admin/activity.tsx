@@ -35,7 +35,7 @@ export function ActivitySection() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const q = search.trim() || filter;
-  const paging = useServerPaged(25, q);
+  const paging = useServerPaged(undefined, q);
   const audit = useAdminAuditPage(q, paging.size, paging.offset);
   const events = audit.data?.items ?? [];
   const paged = paging.info(audit.data?.total);

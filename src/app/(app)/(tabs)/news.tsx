@@ -108,7 +108,6 @@ function byDay(stories: NewsStory[]) {
   return groups;
 }
 
-const PAGE = 20;
 
 const openStory = (url: string) => WebBrowser.openBrowserAsync(url);
 
@@ -166,7 +165,7 @@ export default function News() {
   const refresh = useRefreshNews();
   const all = feed.data ?? [];
   // Long feeds come in pages of 20, so the page doesn't run on forever.
-  const paged = usePaged(all, PAGE, topic);
+  const paged = usePaged(all, undefined, topic);
   const stories = paged.shown;
 
   return (

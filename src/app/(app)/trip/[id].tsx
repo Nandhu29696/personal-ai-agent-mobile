@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Switch, Text, View, type ViewStyle } from 'react-native';
 
 import { dayParts, interestIcon, nightsLabel, travellersLabel } from '@/components/trip/meta';
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { confirmAction } from '@/core/confirm';
@@ -172,6 +173,7 @@ function DayCard({ day, index, weather, collapsible }: { day: ItineraryDay; inde
 
 function Plan({ trip, forecast, collapsible }: { trip: TripDetail; forecast: ForecastDay[]; collapsible: boolean }) {
   const replan = useReplanTrip(trip.id);
+  const days = usePaged(trip.itinerary);
   const byDate = new Map(forecast.map((d) => [d.date, d]));
   const again = () =>
     confirmAction('Plan the days again?', 'This replaces the current day-by-day plan with a new one.', 'Plan again', () => replan.mutate());
@@ -188,9 +190,11 @@ function Plan({ trip, forecast, collapsible }: { trip: TripDetail; forecast: For
           )}
         </Pressable>
       </View>
-      {trip.itinerary.map((d, i) => (
-        <DayCard key={d.date} day={d} index={i} weather={byDate.get(d.date)} collapsible={collapsible} />
+      <PageTop paged={days} />
+      {days.shown.map((d, i) => (
+        <DayCard key={d.date} day={d} index={days.page * days.size + i} weather={byDate.get(d.date)} collapsible={collapsible} />
       ))}
+      <Pager paged={days} noun="days" style={{ paddingHorizontal: 0 }} />
       <Text style={text.muted}>
         {trip.itinerary_generated_by === 'llm' ? 'Drafted by Personal AI Agent’s model. Check opening times.' : 'A simple plan from your interests.'}
       </Text>
@@ -245,6 +249,7 @@ function Bookings({ trip }: { trip: TripDetail }) {
 }
 
 function Forecast({ data, loading }: { data: TripForecast | undefined; loading: boolean }) {
+  const days = usePaged(data?.days);
   if (loading) return <ActivityIndicator color={GREEN} />;
   let message: string | null = null;
   if (!data || data.status === 'unavailable') message = 'The forecast is unavailable right now.';
@@ -255,15 +260,19 @@ function Forecast({ data, loading }: { data: TripForecast | undefined; loading: 
       {message ? (
         <Row last><Text style={[text.body, { flex: 1 }]}>{message}</Text></Row>
       ) : (
-        data!.days.map((d, i) => (
-          <Row key={d.date} last={i === data!.days.length - 1 && !data!.partial}>
+        <>
+          <PageTop paged={days} />
+          {days.shown.map((d, i) => (
+          <Row key={d.date} last={i === days.shown.length - 1 && days.pages === 1 && !data!.partial}>
             <Text style={[text.body, { width: 92 }]}>{dayLabel(d.date)}</Text>
             <Ionicons name={weatherIcon(d.weather_code)} size={20} color={d.severe ? colors.danger : AGENTS.weather.color} />
             <Text style={[text.body, { flex: 1 }, d.severe && { color: colors.danger, fontWeight: '600' }]}>{d.summary}</Text>
             <Text style={styles.temps}>{Math.round(d.temp_max)}° / {Math.round(d.temp_min)}°</Text>
             <Text style={[text.muted, { width: 40, textAlign: 'right' }]}>{d.rain_probability}%</Text>
           </Row>
-        ))
+          ))}
+          <Pager paged={days} noun="days" />
+        </>
       )}
       {data?.partial && <Row last><Text style={text.muted}>Later days appear as they come into range.</Text></Row>}
     </Card>

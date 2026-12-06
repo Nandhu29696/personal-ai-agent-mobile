@@ -20,12 +20,14 @@ export function HealthSection() {
   const [statusCode, setStatusCode] = useState('');
   const overview = useAdminOverview();
   const operations = useAdminOperations();
-  const reqPaging = useServerPaged(15, `${requestQuery}|${statusCode}`);
+  const reqPaging = useServerPaged(undefined, `${requestQuery}|${statusCode}`);
   const requests = useAdminRequestLogs(requestQuery, statusCode, reqPaging.size, reqPaging.offset);
   const reqPaged = reqPaging.info(requests.data?.total);
   const ops = operations.data;
-  const runs = usePaged(ops?.recent_runs, 10);
-  const health = overview.data?.health ?? [];
+  const runs = usePaged(ops?.recent_runs);
+  const health = usePaged(overview.data?.health);
+  const workers = usePaged(ops?.workers);
+  const jobs = usePaged(ops?.jobs);
 
   return (
     <View style={{ gap: 18 }}>
@@ -33,14 +35,17 @@ export function HealthSection() {
         <Box title="Services" style={wide ? styles.flex1 : undefined}
           right={<IconButton icon="refresh" label="Refresh" size={38}
             onPress={() => { void overview.refetch(); void operations.refetch(); void requests.refetch(); }} />}>
+          <PageTop paged={health} />
           {overview.isLoading ? <ActivityIndicator color={colors.accent} />
-            : health.map((h, i) => <HealthRow key={h.name} item={h} last={i === health.length - 1} />)}
+            : health.shown.map((h, i, all) => <HealthRow key={h.name} item={h} last={i === all.length - 1 && health.pages === 1} />)}
           {overview.isError && <Text style={styles.error}>{errorMessage(overview.error)}</Text>}
+          <Pager paged={health} noun="services" />
         </Box>
 
         <Box title="Workers" style={wide ? styles.flex1 : undefined}>
-          {operations.isLoading ? <ActivityIndicator color={colors.accent} /> : ops?.workers.length ? ops.workers.map((w, i) => (
-            <DataRow key={w.worker_id} last={i === ops.workers.length - 1}>
+          <PageTop paged={workers} />
+          {operations.isLoading ? <ActivityIndicator color={colors.accent} /> : workers.total ? workers.shown.map((w, i, all) => (
+            <DataRow key={w.worker_id} last={i === all.length - 1 && workers.pages === 1}>
               <View style={styles.icon}><Ionicons name="server-outline" size={17} color={w.online ? colors.accent : colors.muted} /></View>
               <View style={styles.copy}>
                 <Text style={text.strong} numberOfLines={1}>{w.worker_id}</Text>
@@ -50,15 +55,17 @@ export function HealthSection() {
                 bg={w.online ? colors.accentSoft : colors.bg} />
             </DataRow>
           )) : <EmptyState message="No worker has checked in yet. Start it with: python -m app.worker" />}
+          <Pager paged={workers} noun="workers" />
         </Box>
       </View>
 
       <View style={[styles.row, !wide && styles.column]}>
         <Box title="Background jobs" style={wide ? styles.flex1 : undefined}>
-          {operations.isLoading ? <ActivityIndicator color={colors.accent} /> : ops?.jobs.length ? ops.jobs.map((j, i) => {
+          <PageTop paged={jobs} />
+          {operations.isLoading ? <ActivityIndicator color={colors.accent} /> : jobs.total ? jobs.shown.map((j, i, all) => {
             const failed = j.last_status === 'failed';
             return (
-              <DataRow key={j.name} last={i === ops.jobs.length - 1}>
+              <DataRow key={j.name} last={i === all.length - 1 && jobs.pages === 1}>
                 <View style={[styles.icon, failed && { backgroundColor: colors.dangerSoft }]}>
                   <Ionicons name="flash-outline" size={16} color={failed ? colors.danger : colors.accent} />
                 </View>
@@ -75,13 +82,15 @@ export function HealthSection() {
               </DataRow>
             );
           }) : <EmptyState message="No job runs recorded yet." />}
+          <Pager paged={jobs} noun="jobs" />
         </Box>
 
         <Box title="Recent job runs" style={wide ? styles.flex1 : undefined}>
+          <PageTop paged={runs} />
           {operations.isLoading ? <ActivityIndicator color={colors.accent} /> : runs.total ? runs.shown.map((r, i, all) => {
             const failed = r.status === 'failed';
             return (
-              <DataRow key={r.id} last={i === all.length - 1}>
+              <DataRow key={r.id} last={i === all.length - 1 && runs.pages === 1}>
                 <View style={[styles.icon, failed && { backgroundColor: colors.dangerSoft }]}>
                   <Ionicons name={failed ? 'close' : 'checkmark'} size={16} color={failed ? colors.danger : colors.accent} />
                 </View>
@@ -113,7 +122,7 @@ export function HealthSection() {
         {requests.isLoading ? <ActivityIndicator color={colors.accent} /> : requests.data?.items.length ? requests.data.items.map((r, i, all) => {
           const bad = r.status_code >= 500;
           return (
-            <DataRow key={r.id} last={i === all.length - 1}>
+            <DataRow key={r.id} last={i === all.length - 1 && reqPaged.pages === 1}>
               <Pill label={String(r.status_code)} color={bad ? colors.danger : colors.warn} bg={bad ? colors.dangerSoft : colors.warnSoft} />
               <View style={styles.copy}>
                 <Text style={text.strong} numberOfLines={1}>{r.method} {r.path}</Text>

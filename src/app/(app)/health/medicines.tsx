@@ -320,7 +320,7 @@ export default function Medicines() {
           <SectionTitle>Medicines</SectionTitle>
           {meds.isLoading ? <ActivityIndicator color={colors.accent} />
             : meds.isError ? <Text style={styles.error}>{errorMessage(meds.error)}</Text>
-              : meds.data?.length ? <PagedList items={meds.data} size={6} noun="medicines" card={false} render={(m) => <MedicationCard key={m.id} med={m} />} />
+              : meds.data?.length ? <PagedList items={meds.data} noun="medicines" card={false} render={(m) => <MedicationCard key={m.id} med={m} />} />
                 : <Card style={{ padding: 18 }}><Text style={text.body}>No medicines yet. Add one to get reminders.</Text></Card>}
           {!!meds.data?.length && (
             <View style={styles.legend}>
@@ -336,7 +336,7 @@ export default function Medicines() {
           <SectionTitle>Appointments</SectionTitle>
           {appts.isLoading ? <ActivityIndicator color={colors.accent} />
             : appts.data?.length ? (
-              <PagedList items={appts.data} size={8} noun="appointments" render={(a, last) => <AppointmentRow key={a.id} appt={a} last={last} />} />
+              <PagedList items={appts.data} noun="appointments" render={(a, last) => <AppointmentRow key={a.id} appt={a} last={last} />} />
             ) : <Card style={{ padding: 18 }}><Text style={text.body}>No appointments yet.</Text></Card>}
         </View>
         <View style={[styles.column, { flex: 2 }]}>

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PagedList } from '@/components/pager';
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { HHMM, timeOf, useProposeWorkout, type WorkoutGoal, type WorkoutProposal } from '@/core/health';
@@ -41,17 +42,15 @@ function Proposed({ p }: { p: WorkoutProposal }) {
         </View>
       </Card>
       <SectionTitle>Sessions</SectionTitle>
-      <Card>
-        {p.sessions.map((s, i) => (
-          <Row key={s.due_at} last={i === p.sessions.length - 1}>
-            <Text style={[text.muted, { width: 110 }]}>
-              {new Date(s.due_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
-            </Text>
-            <Text style={[text.body, { flex: 1 }]}>{s.title}</Text>
-            <Text style={text.muted}>{timeOf(s.due_at)} · {s.minutes} min</Text>
-          </Row>
-        ))}
-      </Card>
+      <PagedList items={p.sessions} noun="sessions" render={(s, last) => (
+        <Row key={s.due_at} last={last}>
+          <Text style={[text.muted, { width: 110 }]}>
+            {new Date(s.due_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
+          </Text>
+          <Text style={[text.body, { flex: 1 }]}>{s.title}</Text>
+          <Text style={text.muted}>{timeOf(s.due_at)} · {s.minutes} min</Text>
+        </Row>
+      )} />
     </View>
   );
 }

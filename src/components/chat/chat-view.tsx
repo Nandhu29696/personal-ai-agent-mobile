@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ToolStep } from '@/components/chat/tool-card';
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { useChat, useConversations, useDeleteConversation, type ChatItem } from '@/core/chat';
 import { useAuth } from '@/core/auth-store';
 import { greeting } from '@/core/responsive';
@@ -60,12 +61,13 @@ function History({ current, onOpen, onDeleted }: {
 }) {
   const list = useConversations();
   const remove = useDeleteConversation();
+  const paged = usePaged(list.data?.items);
   if (list.isLoading) return <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />;
-  const items = list.data?.items ?? [];
-  if (!items.length) return <Text style={styles.empty}>No conversations yet.</Text>;
+  if (!paged.total) return <Text style={styles.empty}>No conversations yet.</Text>;
   return (
     <View style={{ gap: 4 }}>
-      {items.map((c) => (
+      <PageTop paged={paged} />
+      {paged.shown.map((c) => (
         <View key={c.id} style={[styles.historyRow, c.id === current && { backgroundColor: colors.accentSoft }]}>
           <Pressable accessibilityRole="button" onPress={() => onOpen(c.id)} style={{ flex: 1, gap: 2 }}>
             <Text style={styles.historyTitle} numberOfLines={1}>{c.title || 'Conversation'}</Text>
@@ -79,6 +81,7 @@ function History({ current, onOpen, onDeleted }: {
           </Pressable>
         </View>
       ))}
+      <Pager paged={paged} noun="conversations" style={{ paddingHorizontal: 0 }} />
     </View>
   );
 }

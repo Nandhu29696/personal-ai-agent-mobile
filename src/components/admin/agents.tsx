@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ago, Box, DataRow, EmptyState } from '@/components/admin/shared';
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { StatTile } from '@/components/stat-tile';
 import { Pill, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
@@ -205,9 +206,9 @@ function ModelRow({ m, last }: { m: UsageModel; last: boolean }) {
         </Text>
       </View>
       <View style={styles.priceBox}>
-        <TextInput accessibilityLabel={`Input price for ${m.model}`} value={inp} onChangeText={(v) => setInp(v.replace(/[^0-9.]/g, ''))}
+        <TextInput accessibilityLabel={`Input price for ${m.model}`} value={inp} onChangeText={(v) => setInp(v.replace(/,/g, '.').replace(/[^0-9.]/g, ''))}
           placeholder="in" placeholderTextColor={colors.muted} keyboardType="decimal-pad" style={styles.price} />
-        <TextInput accessibilityLabel={`Output price for ${m.model}`} value={out} onChangeText={(v) => setOut(v.replace(/[^0-9.]/g, ''))}
+        <TextInput accessibilityLabel={`Output price for ${m.model}`} value={out} onChangeText={(v) => setOut(v.replace(/,/g, '.').replace(/[^0-9.]/g, ''))}
           placeholder="out" placeholderTextColor={colors.muted} keyboardType="decimal-pad" style={styles.price} />
         <Pressable accessibilityRole="button" onPress={submit} disabled={save.isPending} style={styles.save}>
           <Text style={styles.saveText}>{save.isPending ? '…' : 'Save'}</Text>
@@ -223,6 +224,8 @@ export function AgentsSection() {
   const [days, setDays] = useState(7);
   const usage = useAdminUsage(days);
   const u = usage.data;
+  const services = usePaged(u?.services, undefined, days);
+  const models = usePaged(u?.models);
 
   if (usage.isError) return <Text style={styles.error}>{errorMessage(usage.error)}</Text>;
   if (!u) return <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />;
@@ -272,12 +275,16 @@ export function AgentsSection() {
             <Text style={[styles.th, styles.num, { flex: 0.9 }]}>Last call</Text>
           </View>
         )}
-        {u.services.map((s, i) => <ServiceRow key={s.key} s={s} wide={wide} last={i === u.services.length - 1} />)}
+        <PageTop paged={services} />
+        {services.shown.map((s, i, all) => <ServiceRow key={s.key} s={s} wide={wide} last={i === all.length - 1 && services.pages === 1} />)}
+        <Pager paged={services} noun="services" />
       </Box>
 
       <Box title="AI models and prices" right={<Text style={text.muted}>US$ per million tokens</Text>}>
-        {u.models.length ? u.models.map((m, i) => <ModelRow key={m.model} m={m} last={i === u.models.length - 1} />)
+        <PageTop paged={models} />
+        {models.total ? models.shown.map((m, i, all) => <ModelRow key={m.model} m={m} last={i === all.length - 1 && models.pages === 1} />)
           : <EmptyState message="No AI model is set up. Set LLM_BASE_URL and a model in the server's .env." />}
+        <Pager paged={models} noun="models" />
         <Text style={text.muted}>Costs are estimates: tokens × these prices. Check your provider’s bill for the exact amount.</Text>
       </Box>
     </View>

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { Card, Chip, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useResponsive } from '@/core/responsive';
@@ -102,6 +103,7 @@ export default function CalendarScreen() {
   const status = cal.data?.status;
   const connected = status === 'connected';
   const dayItems = items.get(dayKey(selected)) ?? [];
+  const dayPaged = usePaged(dayItems, undefined, dayKey(selected));
 
   const moveMonth = (n: number) => {
     const next = new Date(month.getFullYear(), month.getMonth() + n, 1);
@@ -121,8 +123,10 @@ export default function CalendarScreen() {
       <Text style={styles.dayTitle}>
         {selected.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
       </Text>
-      {dayItems.length ? dayItems.map((it) => <ItemRow key={it.key} item={it} />)
+      <PageTop paged={dayPaged} />
+      {dayItems.length ? dayPaged.shown.map((it) => <ItemRow key={it.key} item={it} />)
         : <Text style={text.muted}>Nothing planned.</Text>}
+      <Pager paged={dayPaged} noun="items" style={{ paddingHorizontal: 0 }} />
     </Card>
   );
 

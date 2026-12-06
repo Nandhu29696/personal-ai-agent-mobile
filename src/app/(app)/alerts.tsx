@@ -180,7 +180,7 @@ function BrowserPush() {
 export default function Alerts() {
   const { wide } = useResponsive();
   const history = useNotifications();
-  const paged = usePaged(history.data, 10);
+  const paged = usePaged(history.data);
   const prefs = usePreferences();
   const update = useUpdatePreferences();
   const test = useSendTestAlert();

@@ -145,16 +145,23 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
     onConversation?.(id);
   }, [onConversation]);
 
+  // The conversation asked for last: opening A then B quickly must show B, even if A's
+  // answer arrives after B's (else B's id would sit over A's messages).
+  const latest = useRef<string | null>(null);
+
   // Fetches first and only then sets state, so it can also run from the mount effect below.
   const load = useCallback(async (id: string) => {
+    latest.current = id;
     try {
       const { data } = await api.get<{ messages: StoredMessage[] }>(`/api/v1/assistant/conversations/${id}`);
+      if (latest.current !== id) return;
       setItems(data.messages.map(fromStored));
     } catch (e) {
+      if (latest.current !== id) return;
       setItems([{ id: localId(), role: 'assistant', text: errorMessage(e), error: true }]);
       setConversation(null);
     } finally {
-      setLoading(false);
+      if (latest.current === id) setLoading(false);
     }
   }, [setConversation]);
 
@@ -180,6 +187,8 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
 
   const startOver = useCallback(() => {
     abort.current?.abort();
+    latest.current = null; // a conversation still loading mustn't appear in the new chat
+    setLoading(false);
     setItems([]);
     setConversation(null);
   }, [setConversation]);

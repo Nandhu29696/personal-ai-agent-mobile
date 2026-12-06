@@ -227,7 +227,7 @@ export function TasksDesktop() {
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-  const paged = usePaged(rows, 25, view);
+  const paged = usePaged(rows, undefined, view);
   const pageRows = paged.shown;
   // "Select all" picks the rows on this page.
   const allOn = pageRows.length > 0 && pageRows.every((t) => selected.has(t.id));
