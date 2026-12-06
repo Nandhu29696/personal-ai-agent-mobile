@@ -230,7 +230,7 @@ function ForYouPanel({ style }: { style?: StyleProp<ViewStyle> }) {
     );
   } else if (tab === 'News') {
     body = news.isError ? <Text style={styles.error}>{errorMessage(news.error)}</Text>
-      : stories.length ? newsCards(5) : <Empty icon="newspaper-outline" title="No stories yet" body="The news is checked every 30 minutes." />;
+      : stories.length ? newsCards(5) : <Empty icon="newspaper-outline" title="No stories right now" body="The news is fetched when you open it. Try again in a few minutes." />;
   } else if (tab === 'Weather') {
     body = (
       <>

@@ -1,8 +1,11 @@
 /** React Query hooks for the Phase 1 API (tasks, approvals, reminders, notifications). */
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 
 import { api } from './api';
+import { API_BASE_URL } from './config';
 import { savedDeviceToken, useAuth, type User } from './auth-store';
 
 export type Task = {
@@ -697,6 +700,31 @@ export function useRefreshNews() {
     mutationFn: () => api.post<{ updated_stories: number }>('/api/v1/news/refresh').then((r) => r.data),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['news', 'feed'] });
+    },
+  });
+}
+
+/**
+ * The latest news as a PDF. The server gives a link that works for 5 minutes; the browser
+ * (a new tab on the web, the in-app browser on phones) opens it and can save or share it.
+ */
+export function useDownloadNews() {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: async (topic: string | null) => {
+      // On the web, open the tab now, while the tap still counts: a tab opened after the
+      // request would be stopped by the pop-up blocker.
+      const tab = Platform.OS === 'web' ? window.open('', '_blank') : null;
+      try {
+        const { data } = await api.post<{ url: string }>('/api/v1/news/download-link', { topic });
+        const url = new URL(data.url, API_BASE_URL).toString();
+        if (Platform.OS !== 'web') await WebBrowser.openBrowserAsync(url);
+        else if (tab) tab.location.href = url;
+        else window.location.assign(url);
+      } catch (error) {
+        tab?.close();
+        throw error;
+      }
     },
   });
 }

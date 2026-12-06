@@ -55,7 +55,7 @@ export function useAgentStatus() {
     const top = newsFeed.data[0];
     status.news = top
       ? { line: `${newsFeed.data.length} stories · ${top.title}`, badge: 'Active', tone: 'ok' }
-      : { line: 'No stories yet; checked every 30 minutes', badge: 'Active', tone: 'ok' };
+      : { line: 'No stories right now; fetched when you look', badge: 'Active', tone: 'ok' };
   }
   if (places.data) {
     const fc = forecast.data;

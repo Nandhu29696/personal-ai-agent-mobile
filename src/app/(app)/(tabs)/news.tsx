@@ -12,6 +12,7 @@ import {
   useNewsFeed,
   useNewsPrefs,
   useNewsTopics,
+  useDownloadNews,
   useRefreshNews,
   useUpdateNewsPrefs,
   type NewsPrefs,
@@ -163,6 +164,7 @@ export default function News() {
   const prefs = useNewsPrefs();
   const feed = useNewsFeed(topic);
   const refresh = useRefreshNews();
+  const download = useDownloadNews();
   const all = feed.data ?? [];
   // Long feeds come in pages of 20, so the page doesn't run on forever.
   const paged = usePaged(all, undefined, topic);
@@ -178,12 +180,18 @@ export default function News() {
             accessibilityState={{ busy: refresh.isPending }} onPress={() => refresh.mutate()} style={styles.iconBtn}>
             {refresh.isPending ? <ActivityIndicator color={BROWN} /> : <Ionicons name="refresh" size={22} color={colors.fg} />}
           </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={topic ? 'Download these stories as a PDF' : 'Download your news as a PDF'}
+            disabled={download.isPending} accessibilityState={{ busy: download.isPending }}
+            onPress={() => download.mutate(topic)} style={styles.iconBtn}>
+            {download.isPending ? <ActivityIndicator color={BROWN} /> : <Ionicons name="download-outline" size={22} color={colors.fg} />}
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Your interests" onPress={() => setEditing((v) => !v)} style={styles.iconBtn}>
             <Ionicons name="options-outline" size={22} color={colors.fg} />
           </Pressable>
         </View>
       }
     >
+      {download.isError && <Text style={styles.downloadError}>Couldn’t make the PDF: {errorMessage(download.error)}</Text>}
       {editing && prefs.data && topics.data && (
         <Interests prefs={prefs.data} topics={topics.data} onClose={() => setEditing(false)} />
       )}
@@ -220,8 +228,8 @@ export default function News() {
             <Text style={styles.error}>{errorMessage(feed.error)}</Text>
           ) : !all.length ? (
             <Card style={{ padding: 16, gap: 8 }}>
-              <Text style={text.strong}>No stories yet</Text>
-              <Text style={text.body}>Personal AI Agent checks the news every 30 minutes. Tap refresh to check now.</Text>
+              <Text style={text.strong}>No stories right now</Text>
+              <Text style={text.body}>Nothing matches your interests at the moment, or the news feeds didn’t answer. Tap refresh to try again.</Text>
             </Card>
           ) : (
             <>
@@ -280,6 +288,7 @@ const styles = StyleSheet.create({
   readRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   readText: { fontSize: 12, fontWeight: '600', color: colors.accentDark },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  downloadError: { color: colors.danger, fontSize: 13 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 99, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
