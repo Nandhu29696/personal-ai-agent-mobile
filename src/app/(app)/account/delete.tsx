@@ -20,6 +20,7 @@ export default function DeleteAccount() {
   const account = useAccount();
   const remove = useDeleteAccount();
   const forgetLocal = useAuth((s) => s.forgetLocal);
+  const signOut = useAuth((s) => s.signOut);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const needsPassword = account.data?.has_password ?? false;
@@ -51,6 +52,12 @@ export default function DeleteAccount() {
           autoCorrect={false} keyboardType="email-address" />
         {needsPassword && <PasswordField label="Password" value={password} onChangeText={setPassword} onSubmitEditing={submit} />}
         {remove.isError && <Text style={styles.error} accessibilityRole="alert">{errorMessage(remove.error)}</Text>}
+        {/* No password to ask for: the server wants a fresh sign-in instead. */}
+        {remove.isError && !needsPassword && /sign in again/i.test(errorMessage(remove.error)) && (
+          <View style={{ flexDirection: 'row' }}>
+            <Button label="Sign in again" variant="secondary" icon="log-in-outline" onPress={() => void signOut()} />
+          </View>
+        )}
       </Card>
 
       <View style={{ flexDirection: 'row' }}>
