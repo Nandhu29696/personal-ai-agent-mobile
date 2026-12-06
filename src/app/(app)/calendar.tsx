@@ -244,8 +244,9 @@ const styles = StyleSheet.create({
   layout: { gap: 14 },
   layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
   monthCard: { flex: 1, padding: 14, gap: 8, minWidth: 0 },
-  monthHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  monthTitle: { fontSize: 19, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
+  // Wraps on narrow phones: "September 2026" plus the buttons is wider than 320px allows.
+  monthHead: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', rowGap: 8 },
+  monthTitle: { fontSize: 19, fontWeight: '600', color: colors.fg, letterSpacing: -0.3, flexShrink: 1 },
   arrow: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase' },

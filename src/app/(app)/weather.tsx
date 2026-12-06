@@ -21,6 +21,7 @@ import {
 import { AGENTS, colors } from '@/core/theme';
 import { isNight, weatherIcon } from '@/core/weather-icons';
 import { confirmAction } from '@/core/confirm';
+import { useOneAtATime } from '@/core/use-one-at-a-time';
 
 const BLUE = AGENTS.weather.color;
 const CLIMATE_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
@@ -96,7 +97,7 @@ function ClimateWatchCard() {
 
 /** Finds the device's town (asking permission first) and saves it as a place. */
 function useAddMyLocation() {
-  const add = useAddPlace();
+  const add = useOneAtATime(useAddPlace());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (label: string, onDone?: () => void) => {
@@ -178,7 +179,7 @@ function AddPlace({ onDone }: { onDone: () => void }) {
   const [results, setResults] = useState<PlaceSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const add = useAddPlace();
+  const add = useOneAtATime(useAddPlace());
   const mine = useAddMyLocation();
 
   const search = async () => {

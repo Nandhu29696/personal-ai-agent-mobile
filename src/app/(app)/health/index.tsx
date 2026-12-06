@@ -42,6 +42,7 @@ import { useResponsive } from '@/core/responsive';
 import { toast } from '@/core/toast';
 import { confirmAction } from '@/core/confirm';
 import { AGENTS, colors, radius, type IconName } from '@/core/theme';
+import { useOneAtATime } from '@/core/use-one-at-a-time';
 
 const ROSE = AGENTS.health.color;
 const ROSE_SOFT = AGENTS.health.soft;
@@ -260,7 +261,7 @@ function Field(props: React.ComponentProps<typeof TextInput> & { label: string }
 }
 
 function QuickLog() {
-  const add = useAddLog();
+  const add = useOneAtATime(useAddLog());
   const [tab, setTab] = useState<LogTab>('water');
   const [slot, setSlot] = useState<MealSlot>(() => {
     const h = new Date().getHours();

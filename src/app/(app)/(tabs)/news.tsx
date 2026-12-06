@@ -174,7 +174,8 @@ export default function News() {
       subtitle={prefs.data?.digest_enabled ? `Digest daily at ${prefs.data.digest_time.slice(0, 5)}` : 'News Agent'}
       right={
         <View style={{ flexDirection: 'row', gap: 4 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Check for new stories" onPress={() => refresh.mutate()} style={styles.iconBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Check for new stories" disabled={refresh.isPending}
+            accessibilityState={{ busy: refresh.isPending }} onPress={() => refresh.mutate()} style={styles.iconBtn}>
             {refresh.isPending ? <ActivityIndicator color={BROWN} /> : <Ionicons name="refresh" size={22} color={colors.fg} />}
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Your interests" onPress={() => setEditing((v) => !v)} style={styles.iconBtn}>

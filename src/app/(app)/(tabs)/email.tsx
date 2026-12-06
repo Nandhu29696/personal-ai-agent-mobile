@@ -267,7 +267,8 @@ function EmailMobile() {
       title="Email"
       subtitle={connected ? `Gmail · ${o?.last_sync_at ? `checked ${formatAgo(o.last_sync_at)}` : 'first sync in progress'}` : 'Email Agent'}
       right={connected && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Check for new email" onPress={() => sync.mutate()} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Check for new email" disabled={sync.isPending || autoSyncing}
+          accessibilityState={{ busy: sync.isPending || autoSyncing }} onPress={() => sync.mutate()} style={styles.iconBtn}>
           {sync.isPending || autoSyncing ? <ActivityIndicator color={PURPLE} /> : <Ionicons name="refresh" size={22} color={colors.fg} />}
         </Pressable>
       )}

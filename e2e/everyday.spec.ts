@@ -413,3 +413,18 @@ test('completing the open task keeps its details on screen', async ({ page }, te
   await expect(page.getByRole('button', { name: 'Mark as open' })).toBeVisible();
   await expect(page.getByLabel('Task notes')).toBeVisible();
 });
+
+test('the calendar’s month header fits a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await fakeApi(page, {
+    'GET /api/v1/calendar': () => ({
+      status: 'connected', sync_to_tasks: false, synced_at: null, timezone: 'UTC', events: [], tasks: [],
+    }),
+  });
+  await page.goto('/calendar');
+  for (const name of ['Today', 'Previous month', 'Next month']) {
+    const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+    expect(box.x + box.width, name).toBeLessThanOrEqual(320);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

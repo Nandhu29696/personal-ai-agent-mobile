@@ -25,6 +25,7 @@ import { useResponsive } from '@/core/responsive';
 import { toast } from '@/core/toast';
 import { AGENTS, colors, radius } from '@/core/theme';
 import { confirmAction } from '@/core/confirm';
+import { useOneAtATime } from '@/core/use-one-at-a-time';
 
 const ROSE = AGENTS.health.color;
 const ROSE_SOFT = AGENTS.health.soft;
@@ -125,7 +126,7 @@ function MedicationCard({ med }: { med: Medication }) {
 }
 
 function AddMedication({ onDone }: { onDone?: () => void }) {
-  const add = useAddMedication();
+  const add = useOneAtATime(useAddMedication());
   const [name, setName] = useState('');
   const [dose, setDose] = useState('');
   const [times, setTimes] = useState<string[]>(['08:00']);
@@ -253,7 +254,7 @@ function AppointmentRow({ appt, last }: { appt: Appointment; last: boolean }) {
 }
 
 function AddAppointment() {
-  const add = useAddAppointment();
+  const add = useOneAtATime(useAddAppointment());
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');

@@ -13,6 +13,7 @@ import {
   type Approval,
 } from '@/core/queries';
 import { AGENTS, colors, type AgentKey } from '@/core/theme';
+import { useOneAtATime } from '@/core/use-one-at-a-time';
 
 const LEVELS: Record<Approval['level'], { label: string; color: string; bg: string }> = {
   L0: { label: 'L0 · Read', color: '#3e5f80', bg: '#e3ebf3' },
@@ -22,7 +23,7 @@ const LEVELS: Record<Approval['level'], { label: string; color: string; bg: stri
 };
 
 function ApprovalCard({ approval }: { approval: Approval }) {
-  const decide = useDecide();
+  const decide = useOneAtATime(useDecide());
   const level = LEVELS[approval.level];
   const agent = AGENTS[approval.agent as AgentKey];
   const when = typeof approval.payload.remind_at === 'string' ? approval.payload.remind_at : null;

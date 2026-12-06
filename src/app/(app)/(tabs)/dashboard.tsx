@@ -41,6 +41,7 @@ import {
 import { greeting, useResponsive } from '@/core/responsive';
 import { AGENTS, colors, radius, type AgentKey, type IconName } from '@/core/theme';
 import { weatherIcon } from '@/core/weather-icons';
+import { useOneAtATime } from '@/core/use-one-at-a-time';
 
 // ---------- shared item card ----------
 
@@ -110,7 +111,7 @@ function TaskItem({ task }: { task: Task }) {
 }
 
 function ApprovalItem({ approval }: { approval: Approval }) {
-  const decide = useDecide();
+  const decide = useOneAtATime(useDecide());
   const agent = (approval.agent in AGENTS ? approval.agent : 'notification') as AgentKey;
   return (
     <ItemCard icon="shield-checkmark-outline" iconColor={colors.warn} iconBg={colors.warnSoft}

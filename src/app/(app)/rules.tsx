@@ -10,6 +10,7 @@ import { useCreateRule, useDeleteRule, useParseRule, useRules, useUpdateRule, ty
 import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors } from '@/core/theme';
 import { confirmAction } from '@/core/confirm';
+import { useOneAtATime } from '@/core/use-one-at-a-time';
 
 const EXAMPLES = [
   'Every Friday at 17:00 remind me to plan the weekend',
@@ -43,7 +44,7 @@ export default function Rules() {
   const { wide } = useResponsive();
   const rules = useRules();
   const parse = useParseRule();
-  const create = useCreateRule();
+  const create = useOneAtATime(useCreateRule());
   const [textValue, setTextValue] = useState('');
   const draft = parse.data;
 

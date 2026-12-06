@@ -249,3 +249,21 @@ test('a question in a link is filled in, not sent', async ({ page }) => {
   await expect(page.getByText('You have one task today: call Sam.')).toBeVisible();
   expect(chatBodies(api)).toEqual([{ message: 'Mark my "pay rent" task done', conversation_id: null }]);
 });
+
+test('closing the panel while it answers doesn’t cut the answer off', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the corner panel is the website’s wide layout');
+  await fakeApi(page, {
+    'POST /api/v1/assistant/chat': () => slowly(1500, answer('c1', 'You have one task today: call Sam.')),
+    'GET /api/v1/assistant/conversations': () => [],
+  });
+  await page.goto('/weather');
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
+  const panel = page.getByRole('dialog', { name: 'Assistant' });
+  await panel.getByLabel('Message the assistant').fill('What’s due today?');
+  await panel.getByLabel('Message the assistant').press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await page.waitForTimeout(2000); // the answer arrives while the panel is closed
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
+  await expect(panel.getByText('You have one task today: call Sam.')).toBeVisible();
+});

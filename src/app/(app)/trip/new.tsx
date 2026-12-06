@@ -10,6 +10,7 @@ import { errorMessage } from '@/core/api';
 import { formatTripDates, useCreateTrip, usePlaceSearch, useTravelInterests, type BudgetStyle, type PlaceSearchResult } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors, radius, type IconName } from '@/core/theme';
+import { useOneAtATime } from '@/core/use-one-at-a-time';
 
 const GREEN = AGENTS.travel.color;
 const GREEN_SOFT = AGENTS.travel.soft;
@@ -148,7 +149,7 @@ export default function NewTrip() {
   const [notes, setNotes] = useState('');
 
   const allInterests = useTravelInterests();
-  const create = useCreateTrip();
+  const create = useOneAtATime(useCreateTrip());
   const startDate = fromIso(start);
   const tooEarly = startDate !== null && start < today;
   const end = startDate ? iso(addDays(startDate, nights)) : null;
