@@ -42,6 +42,7 @@ const KINDS: Record<string, Kind> = {
   whatsapp: { icon: 'chatbubble-outline', color: '#3f6a20', bg: '#e2eed8' },
   reminder: { icon: 'time-outline', color: colors.warn, bg: colors.warnSoft },
   seed: { icon: 'flask-outline', color: '#5d4291', bg: '#ebe4f5' },
+  admin: { icon: 'options-outline', color: colors.warn, bg: colors.warnSoft },
 };
 const ALERT: Kind = { icon: 'alert-circle-outline', color: colors.danger, bg: colors.dangerSoft };
 
@@ -58,6 +59,7 @@ const PHRASES: Record<string, (target: string | null) => string> = {
   'role.granted': (t) => `was given the ${t ?? ''} role`,
   'role.revoked': (t) => `lost the ${t ?? ''} role`,
   'account.disabled': () => 'was disabled',
+  'admin.setting_changed': (t) => `changed the server setting ${t ?? ''}`,
   'account.active': () => 'was enabled again',
   'approval.proposed': () => 'got a new approval request',
   'approval.executed': () => 'approved an action',

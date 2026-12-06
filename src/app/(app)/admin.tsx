@@ -8,6 +8,7 @@ import { AgentsSection } from '@/components/admin/agents';
 import { AssistantSection } from '@/components/admin/assistant';
 import { HealthSection } from '@/components/admin/health';
 import { OverviewSection, type Section } from '@/components/admin/overview';
+import { SettingsSection } from '@/components/admin/settings';
 import { Box } from '@/components/admin/shared';
 import { AdminTable, firstSort, type Sort } from '@/components/desktop/admin-table';
 import { PageTop, Pager, useServerPaged } from '@/components/pager';
@@ -32,6 +33,7 @@ const SECTIONS: { key: Section; label: string; short: string; icon: IconName }[]
   { key: 'roles', label: 'Roles', short: 'Roles', icon: 'shield-checkmark-outline' },
   { key: 'activity', label: 'Activity log', short: 'Activity', icon: 'list-outline' },
   { key: 'health', label: 'System health', short: 'Health', icon: 'pulse-outline' },
+  { key: 'settings', label: 'Server settings', short: 'Settings', icon: 'options-outline' },
 ];
 const isSection = (s: unknown): s is Section => SECTIONS.some((x) => x.key === s);
 
@@ -239,6 +241,7 @@ export default function AdminArea() {
     : section === 'users' ? <UsersSection filter={userFilter} setFilter={setUserFilter} />
       : section === 'roles' ? <RolesSection openUsers={(r) => { setUserFilter(r); change('users'); }} />
         : section === 'activity' ? <ActivitySection />
+          : section === 'settings' ? <SettingsSection />
           : <HealthSection />;
 
   return (

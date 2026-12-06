@@ -1098,6 +1098,46 @@ export const useAdminOverview = (enabled = true) =>
 export const useAdminRoles = () =>
   useQuery({ queryKey: ['admin', 'roles'], queryFn: () => get<AdminRole[]>('/api/v1/admin/roles') });
 
+export type AdminSetting = {
+  key: string;
+  env_name: string;
+  label: string;
+  help: string;
+  unit: string;
+  min: number;
+  max: number;
+  value: number;
+  /** The server's .env value. */
+  default: number;
+  overridden: boolean;
+  updated_at: string | null;
+};
+export type AdminSettingGroup = { key: string; title: string; settings: AdminSetting[] };
+
+export const useAdminSettings = () =>
+  useQuery({ queryKey: ['admin', 'settings'], queryFn: () => get<AdminSettingGroup[]>('/api/v1/admin/settings') });
+
+/** Save several server settings at once; all or nothing. */
+export function useSaveAdminSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Settings saved. They apply within half a minute.' },
+    mutationFn: (values: Record<string, number>) =>
+      api.put<AdminSettingGroup[]>('/api/v1/admin/settings', { values }).then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['admin', 'settings'], data),
+  });
+}
+
+/** Back to the server's .env value. */
+export function useResetAdminSetting() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Back to the .env value' },
+    mutationFn: (key: string) => api.delete<AdminSettingGroup[]>(`/api/v1/admin/settings/${key}`).then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['admin', 'settings'], data),
+  });
+}
+
 export const useAdminStats = () => useQuery({ queryKey: ['admin', 'stats'], queryFn: () => get<AdminStats>('/api/v1/admin/stats') });
 
 export const useAdminOperations = () =>
