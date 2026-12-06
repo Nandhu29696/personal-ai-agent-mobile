@@ -1,5 +1,6 @@
 /** React Query hooks for the Phase 1 API (tasks, approvals, reminders, notifications). */
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 import { api } from './api';
 import { useAuth, type User } from './auth-store';
@@ -477,14 +478,24 @@ export type ThreadInsight = {
 
 export type Draft = { thread_id: string; to: string; subject: string; body: string; in_reply_to: string | null; generated_by: string };
 
+/** How often an open Email page reloads its list, and how old a sync may get before the
+ * page asks for a fresh one itself (the worker normally syncs every 5 minutes). */
+const EMAIL_REFRESH_MS = 60_000;
+const EMAIL_STALE_MS = 5 * 60_000;
+
 export const useEmailOverview = () =>
-  useQuery({ queryKey: ['email', 'overview'], queryFn: () => get<EmailOverview>('/api/v1/email/overview') });
+  useQuery({
+    queryKey: ['email', 'overview'],
+    queryFn: () => get<EmailOverview>('/api/v1/email/overview'),
+    refetchInterval: EMAIL_REFRESH_MS,
+  });
 
 export const useEmailMessages = (category: EmailCategory | null, enabled = true) =>
   useQuery({
     queryKey: ['email', 'messages', category ?? 'all'],
     queryFn: () => get<EmailMessage[]>(`/api/v1/email/messages${category ? `?category=${category}` : ''}`),
     enabled,
+    refetchInterval: EMAIL_REFRESH_MS,
   });
 
 export const useThreadSummary = (threadId: string | null) =>
@@ -502,6 +513,37 @@ export function useSyncEmail() {
     mutationFn: () => api.post('/api/v1/email/sync').then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['email'] }),
   });
+}
+
+/**
+ * While the Email page is open, keep the mailbox fresh: if Gmail hasn't been checked for a
+ * few minutes (say the worker isn't running), check it now, quietly. At most once per
+ * interval, so it stays well inside the sync rate limit.
+ */
+export function useAutoSyncEmail(overview: EmailOverview | undefined) {
+  const qc = useQueryClient();
+  const sync = useMutation({
+    meta: { silent: true },
+    mutationFn: () => api.post('/api/v1/email/sync').then((r) => r.data),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['email'] }),
+  });
+  const lastTry = useRef(0);
+  const connected = overview?.status === 'active';
+  const lastSync = overview?.last_sync_at ?? null;
+  const { mutate } = sync;
+  useEffect(() => {
+    if (!connected) return;
+    const check = () => {
+      const age = lastSync ? Date.now() - new Date(lastSync).getTime() : Infinity;
+      if (age < EMAIL_STALE_MS || Date.now() - lastTry.current < EMAIL_STALE_MS) return;
+      lastTry.current = Date.now();
+      mutate();
+    };
+    check();
+    const timer = setInterval(check, EMAIL_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [connected, lastSync, mutate]);
+  return sync.isPending;
 }
 
 export function useTasksFromThread() {

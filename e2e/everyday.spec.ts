@@ -256,3 +256,37 @@ test('alerts history says when, not just a time', async ({ page }) => {
   const day = new Date(Date.now() - 3 * 86_400_000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   await expect(page.getByText(day, { exact: true })).toBeVisible();
 });
+
+test('opening Email checks Gmail itself when it hasn’t been checked lately', async ({ page }) => {
+  const overview = (minutesAgo: number) => ({
+    status: 'active', counts: { needs_reply: 0, bills: 0, updates: 0, low_priority: 0, other: 0 },
+    last_sync_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(), last_error: null, ai_enabled: false,
+  });
+  let current = overview(3 * 24 * 60); // three days: the worker wasn't running
+  const api = await fakeApi(page, {
+    'GET /api/v1/email/overview': () => current,
+    'GET /api/v1/email/messages': () => [],
+    'POST /api/v1/email/sync': () => { current = overview(0); return { new_messages: 0 }; },
+  });
+  const syncs = () => api.calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/email/sync').length;
+  await page.goto('/email');
+  await expect.poll(syncs).toBe(1);
+  // Now fresh: no more checks, and no "Email checked" toast for one the user didn't ask for.
+  await page.waitForTimeout(1500);
+  expect(syncs()).toBe(1);
+  await expect(page.getByText('Email checked')).toHaveCount(0);
+});
+
+test('a freshly checked mailbox isn’t checked again on opening Email', async ({ page }) => {
+  const api = await fakeApi(page, {
+    'GET /api/v1/email/overview': () => ({
+      status: 'active', counts: { needs_reply: 0, bills: 0, updates: 0, low_priority: 0, other: 0 },
+      last_sync_at: new Date(Date.now() - 60_000).toISOString(), last_error: null, ai_enabled: false,
+    }),
+    'GET /api/v1/email/messages': () => [],
+  });
+  await page.goto('/email');
+  await expect.poll(() => api.calls.filter((c) => c.path.startsWith('/api/v1/email/messages')).length).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+  expect(api.calls.some((c) => c.path === '/api/v1/email/sync')).toBe(false);
+});

@@ -16,6 +16,7 @@ import {
   useEmailMessages,
   useEmailOverview,
   useSaveDraft,
+  useAutoSyncEmail,
   useSyncEmail,
   useTasksFromThread,
   useThreadSummary,
@@ -157,6 +158,7 @@ function EmailDesktop() {
   const messages = useEmailMessages(nav === 'all' ? null : nav, connected);
   const sync = useSyncEmail();
   const o = overview.data;
+  const autoSyncing = useAutoSyncEmail(o);
   const list = messages.data ?? [];
   const open = list.find((m) => m.gmail_id === params.m) ?? null;
   const paged = usePaged(list, 20, nav);
@@ -173,7 +175,7 @@ function EmailDesktop() {
 
   return (
     <Screen title="Email" subtitle={`Gmail · ${o?.last_sync_at ? `checked ${formatAgo(o.last_sync_at)}` : 'first sync in progress'}`}
-      right={<Chip label={sync.isPending ? 'Checking…' : 'Check now'} icon="refresh" disabled={sync.isPending} onPress={() => sync.mutate()} />}>
+      right={<Chip label={sync.isPending || autoSyncing ? 'Checking…' : 'Check now'} icon="refresh" disabled={sync.isPending || autoSyncing} onPress={() => sync.mutate()} />}>
       <View style={desk.layout}>
         <View style={desk.side} accessibilityRole="tablist">
           {NAV.map((n) => {
@@ -257,6 +259,7 @@ function EmailMobile() {
   const messages = useEmailMessages(category, connected);
   const sync = useSyncEmail();
   const o = overview.data;
+  const autoSyncing = useAutoSyncEmail(o);
   const paged = usePaged(messages.data, 15, category);
 
   return (
@@ -265,7 +268,7 @@ function EmailMobile() {
       subtitle={connected ? `Gmail · ${o?.last_sync_at ? `checked ${formatAgo(o.last_sync_at)}` : 'first sync in progress'}` : 'Email Agent'}
       right={connected && (
         <Pressable accessibilityRole="button" accessibilityLabel="Check for new email" onPress={() => sync.mutate()} style={styles.iconBtn}>
-          {sync.isPending ? <ActivityIndicator color={PURPLE} /> : <Ionicons name="refresh" size={22} color={colors.fg} />}
+          {sync.isPending || autoSyncing ? <ActivityIndicator color={PURPLE} /> : <Ionicons name="refresh" size={22} color={colors.fg} />}
         </Pressable>
       )}
     >
