@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Backdrop } from '@/components/backdrop';
+import { CheckEmail } from '@/components/check-email';
 import { GoogleWebButton } from '@/components/google-web-button';
 import { useAuth } from '@/core/auth-store';
 import { isGoogleSignInAvailable } from '@/core/google';
@@ -25,7 +26,7 @@ type Mode = 'signin' | 'register';
 
 export default function Login() {
   const { wide } = useResponsive();
-  const { status, user, busy, error, signInWithGoogle, signInWithPassword, register, devLogin, clearError } = useAuth();
+  const { status, user, busy, error, pending, signInWithGoogle, signInWithPassword, register, devLogin, clearError } = useAuth();
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<Mode>(params.mode === 'register' ? 'register' : 'signin');
   const [name, setName] = useState('');
@@ -65,80 +66,84 @@ export default function Login() {
               ))}
             </View>
           </View>
-          <Text style={styles.h1}>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</Text>
-          <Text style={styles.lede}>Seven assistants for your tasks, alerts, weather, email, news, trips and health.</Text>
+          {pending ? <CheckEmail pending={pending} /> : (
+            <>
+            <Text style={styles.h1}>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</Text>
+            <Text style={styles.lede}>Seven assistants for your tasks, alerts, weather, email, news, trips and health.</Text>
 
-          <View style={styles.tabs} accessibilityRole="tablist">
-            {(['signin', 'register'] as Mode[]).map((m) => (
-              <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: mode === m }}
-                onPress={() => switchMode(m)} style={[styles.tab, mode === m && styles.tabActive]}>
-                <Text style={[styles.tabText, mode === m && { color: colors.fg }]}>{m === 'signin' ? 'Sign in' : 'Create account'}</Text>
-              </Pressable>
-            ))}
-          </View>
+            <View style={styles.tabs} accessibilityRole="tablist">
+              {(['signin', 'register'] as Mode[]).map((m) => (
+                <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: mode === m }}
+                  onPress={() => switchMode(m)} style={[styles.tab, mode === m && styles.tabActive]}>
+                  <Text style={[styles.tabText, mode === m && { color: colors.fg }]}>{m === 'signin' ? 'Sign in' : 'Create account'}</Text>
+                </Pressable>
+              ))}
+            </View>
 
-          <View style={{ gap: 10 }}>
-            {mode === 'register' && (
-              <TextInput value={name} onChangeText={setName} placeholder="Your name" autoComplete="name"
-                textContentType="name" style={styles.input} placeholderTextColor={colors.muted} accessibilityLabel="Your name" />
-            )}
-            <TextInput value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" autoCorrect={false}
-              keyboardType="email-address" autoComplete="email" textContentType="emailAddress"
-              style={styles.input} placeholderTextColor={colors.muted} accessibilityLabel="Email" />
-            <View>
-              <TextInput value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry={!showPassword}
-                autoCapitalize="none" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                textContentType={mode === 'signin' ? 'password' : 'newPassword'} onSubmitEditing={submit}
-                returnKeyType="go" style={[styles.input, { paddingRight: 52 }]} placeholderTextColor={colors.muted} accessibilityLabel="Password" />
-              <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-                onPress={() => setShowPassword((v) => !v)} style={styles.eye}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
+            <View style={{ gap: 10 }}>
+              {mode === 'register' && (
+                <TextInput value={name} onChangeText={setName} placeholder="Your name" autoComplete="name"
+                  textContentType="name" style={styles.input} placeholderTextColor={colors.muted} accessibilityLabel="Your name" />
+              )}
+              <TextInput value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" autoCorrect={false}
+                keyboardType="email-address" autoComplete="email" textContentType="emailAddress"
+                style={styles.input} placeholderTextColor={colors.muted} accessibilityLabel="Email" />
+              <View>
+                <TextInput value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry={!showPassword}
+                  autoCapitalize="none" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                  textContentType={mode === 'signin' ? 'password' : 'newPassword'} onSubmitEditing={submit}
+                  returnKeyType="go" style={[styles.input, { paddingRight: 52 }]} placeholderTextColor={colors.muted} accessibilityLabel="Password" />
+                <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  onPress={() => setShowPassword((v) => !v)} style={styles.eye}>
+                  <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
+                </Pressable>
+              </View>
+              {mode === 'register' && (
+                <Text style={styles.hint}>At least 10 characters, mixing letters with numbers or symbols.</Text>
+              )}
+              {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+              <Pressable accessibilityRole="button" disabled={!canSubmit || busy} onPress={submit}
+                style={({ pressed }) => [styles.primary, (!canSubmit || busy || pressed) && { opacity: 0.6 }]}>
+                {busy ? <ActivityIndicator color="#fff" /> : (
+                  <Text style={styles.primaryText}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Text>
+                )}
               </Pressable>
             </View>
-            {mode === 'register' && (
-              <Text style={styles.hint}>At least 10 characters, mixing letters with numbers or symbols.</Text>
+
+            <View style={styles.orRow}>
+              <View style={styles.line} /><Text style={styles.or}>or</Text><View style={styles.line} />
+            </View>
+
+            {Platform.OS === 'web' ? (
+              <GoogleWebButton onToken={(t) => void signInWithGoogle(t)} disabled={busy} />
+            ) : (
+              <>
+                <Pressable accessibilityRole="button" disabled={busy || !googleReady} onPress={() => void signInWithGoogle()}
+                  style={({ pressed }) => [styles.google, (pressed || busy || !googleReady) && { opacity: 0.6 }]}>
+                  <View style={styles.g}><Text style={styles.gText}>G</Text></View>
+                  <Text style={styles.googleText}>Continue with Google</Text>
+                </Pressable>
+                {!googleReady && (
+                  <Text style={styles.note}>Google sign-in needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in mobile/.env.</Text>
+                )}
+              </>
             )}
-            {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-            <Pressable accessibilityRole="button" disabled={!canSubmit || busy} onPress={submit}
-              style={({ pressed }) => [styles.primary, (!canSubmit || busy || pressed) && { opacity: 0.6 }]}>
-              {busy ? <ActivityIndicator color="#fff" /> : (
-                <Text style={styles.primaryText}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Text>
-              )}
-            </Pressable>
-          </View>
-
-          <View style={styles.orRow}>
-            <View style={styles.line} /><Text style={styles.or}>or</Text><View style={styles.line} />
-          </View>
-
-          {Platform.OS === 'web' ? (
-            <GoogleWebButton onToken={(t) => void signInWithGoogle(t)} disabled={busy} />
-          ) : (
-            <>
-              <Pressable accessibilityRole="button" disabled={busy || !googleReady} onPress={() => void signInWithGoogle()}
-                style={({ pressed }) => [styles.google, (pressed || busy || !googleReady) && { opacity: 0.6 }]}>
-                <View style={styles.g}><Text style={styles.gText}>G</Text></View>
-                <Text style={styles.googleText}>Continue with Google</Text>
+            {__DEV__ && (
+              <Pressable accessibilityRole="button" disabled={busy} onPress={devLogin} style={styles.dev}>
+                <Text style={styles.devText}>Dev sign-in (local only)</Text>
               </Pressable>
-              {!googleReady && (
-                <Text style={styles.note}>Google sign-in needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in mobile/.env.</Text>
-              )}
+            )}
+
+            <Text style={styles.note}>
+              With Google we only ask for your name and email. Gmail and WhatsApp are separate choices you make later.
+            </Text>
+            <Text style={styles.note}>
+              <Text style={styles.link} onPress={() => router.push('/privacy')}>Privacy</Text>
+              {'  ·  '}
+              <Text style={styles.link} onPress={() => router.push('/terms')}>Terms</Text>
+            </Text>
             </>
           )}
-          {__DEV__ && (
-            <Pressable accessibilityRole="button" disabled={busy} onPress={devLogin} style={styles.dev}>
-              <Text style={styles.devText}>Dev sign-in (local only)</Text>
-            </Pressable>
-          )}
-
-          <Text style={styles.note}>
-            With Google we only ask for your name and email. Gmail and WhatsApp are separate choices you make later.
-          </Text>
-          <Text style={styles.note}>
-            <Text style={styles.link} onPress={() => router.push('/privacy')}>Privacy</Text>
-            {'  ·  '}
-            <Text style={styles.link} onPress={() => router.push('/terms')}>Terms</Text>
-          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

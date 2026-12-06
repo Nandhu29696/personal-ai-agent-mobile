@@ -35,6 +35,11 @@ export const failWith = (status: number, detail: string, headers?: Record<string
   [RAW]: { status, contentType: 'application/json', body: JSON.stringify({ detail }), headers },
 });
 
+/** A JSON answer with another success status, e.g. withStatus(202, { status: 'waiting' }). */
+export const withStatus = (status: number, body: unknown): Raw => ({
+  [RAW]: { status, contentType: 'application/json', body: JSON.stringify(body) },
+});
+
 export const USER = {
   id: '00000000-0000-4000-8000-000000000001',
   email: 'sam@example.test',

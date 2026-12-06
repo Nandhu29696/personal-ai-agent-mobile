@@ -10,7 +10,10 @@ import { errorMessage } from '@/core/api';
 import { confirmAction } from '@/core/confirm';
 import { useAuth } from '@/core/auth-store';
 import { connectGoogle } from '@/core/connect';
-import { refreshGoogleData, useAccount, useDisconnect, useEmailExport, useIntegrations, type Integration } from '@/core/queries';
+import {
+  refreshGoogleData, useAccount, useDisconnect, useEmailExport, useForgetDevice, useIntegrations, useTrustedDevices,
+  type Integration, type TrustedDevice,
+} from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
 import { colors, radius, type IconName } from '@/core/theme';
 
@@ -224,6 +227,73 @@ function ConnectionsList({
   );
 }
 
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function deviceIcon(label: string | null): IconName {
+  const l = (label ?? '').toLowerCase();
+  return /iphone|android|ios/.test(l) ? 'phone-portrait-outline' : 'laptop-outline';
+}
+
+/** Browsers and phones that confirmed a sign-in by email and skip it for 30 days. */
+function TrustedDevicesSection() {
+  const devices = useTrustedDevices();
+  const forget = useForgetDevice();
+  const list = devices.data ?? [];
+
+  const remove = (d: TrustedDevice) =>
+    confirmAction('Remove this device?', `${d.label ?? 'This device'} will have to confirm by email the next time it signs in with your password. It stays signed in for now.`,
+      'Remove', () => forget.mutate(d.id));
+  const removeAll = () =>
+    confirmAction('Remove all trusted devices?', 'Every browser and phone, including this one, will have to confirm by email at its next password sign-in.',
+      'Remove all', () => forget.mutate('all'));
+
+  return (
+    <>
+      <SectionTitle>Trusted devices</SectionTitle>
+      <Card>
+        <View style={styles.trustIntro}>
+          <View style={styles.trustIcon}><Ionicons name="shield-checkmark-outline" size={20} color={colors.accent} /></View>
+          <Text style={[text.muted, { flex: 1 }]}>
+            Signing in with your password on a new browser or phone asks you to confirm by email. These devices did that and
+            skip it for 30 days.
+          </Text>
+        </View>
+        {devices.isLoading ? (
+          <ActivityIndicator color={colors.accent} style={{ paddingVertical: 12 }} />
+        ) : devices.isError ? (
+          <Text style={styles.error}>{errorMessage(devices.error)}</Text>
+        ) : list.length === 0 ? (
+          <Text style={[text.muted, { paddingVertical: 10 }]}>No trusted devices yet. The next password sign-in will ask for email confirmation.</Text>
+        ) : (
+          list.map((d, i) => (
+            <Row key={d.id} last={i === list.length - 1}>
+              <Ionicons name={deviceIcon(d.label)} size={20} color={colors.fg} />
+              <View style={{ flex: 1 }}>
+                <View style={styles.trustName}>
+                  <Text style={text.strong}>{d.label ?? 'Unnamed device'}</Text>
+                  {d.this_device && <View style={styles.thisDevice}><Text style={styles.thisDeviceText}>This device</Text></View>}
+                </View>
+                <Text style={text.muted}>Last used {shortDate(d.last_used_at)} · trusted until {shortDate(d.expires_at)}</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${d.label ?? 'device'}`}
+                disabled={forget.isPending} onPress={() => remove(d)} style={styles.trustRemove}>
+                <Text style={styles.trustRemoveText}>Remove</Text>
+              </Pressable>
+            </Row>
+          ))
+        )}
+      </Card>
+      {list.length > 1 && (
+        <View style={{ flexDirection: 'row' }}>
+          <Button label="Remove all" variant="secondary" icon="close-circle-outline" disabled={forget.isPending} onPress={removeAll} />
+        </View>
+      )}
+    </>
+  );
+}
+
 function AccountSection() {
   const account = useAccount();
   const exportData = useEmailExport();
@@ -277,6 +347,7 @@ function AccountSection() {
       {(exportData.isError || error) && (
         <Text style={styles.error} accessibilityRole="alert">{error ?? errorMessage(exportData.error)}</Text>
       )}
+      {account.data?.has_password && <TrustedDevicesSection />}
       {account.data && (
         <Text style={text.muted}>
           Signed in with {account.data.sign_in_methods.map((m) => (m === 'password' ? 'email and password' : m === 'google' ? 'Google' : 'developer sign-in')).join(' and ')}.
@@ -477,6 +548,13 @@ const styles = StyleSheet.create({
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontWeight: '700', fontSize: 17 },
   error: { color: colors.danger, fontSize: 12 },
+  trustIntro: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
+  trustIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  trustName: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  thisDevice: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, backgroundColor: colors.accentSoft },
+  thisDeviceText: { fontSize: 11, fontWeight: '700', color: colors.accentDark },
+  trustRemove: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center', backgroundColor: colors.lineSoft },
+  trustRemoveText: { fontSize: 13, fontWeight: '600', color: colors.danger },
   deskLayout: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
   deskSide: { width: 230, gap: 4 },
   deskItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md },

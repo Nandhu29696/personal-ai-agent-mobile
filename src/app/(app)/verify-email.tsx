@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { TextField } from '@/components/fields';
+import { SpamHint } from '@/components/spam-hint';
 import { Button, Card, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
@@ -80,6 +81,8 @@ export default function VerifyEmail() {
         {verify.isError && <Text style={styles.error} accessibilityRole="alert">{errorMessage(verify.error)}</Text>}
         {sendError && <Text style={styles.error} accessibilityRole="alert">{sendError}</Text>}
         {send.isSuccess && !send.isPending && wait > 0 && <Text style={styles.ok} accessibilityRole="alert">New code sent. Check your inbox and spam folder.</Text>}
+
+        {sent && <SpamHint subject="… is your Personal AI Agent code" />}
 
         <View style={styles.actions}>
           <Button label={verify.isPending ? 'Checking…' : 'Confirm'} disabled={digits.length !== 6 || verify.isPending} onPress={submit} />

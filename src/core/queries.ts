@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { useEffect, useRef } from 'react';
 
 import { api } from './api';
-import { useAuth, type User } from './auth-store';
+import { savedDeviceToken, useAuth, type User } from './auth-store';
 
 export type Task = {
   id: string;
@@ -1222,5 +1222,40 @@ export function useVerifyEmail() {
       setUser(user);
       qc.invalidateQueries({ queryKey: ['account'] });
     },
+  });
+}
+
+// ---------- trusted devices (skip the emailed sign-in confirmation) ----------
+
+export type TrustedDevice = {
+  id: string;
+  label: string | null;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+  this_device: boolean;
+};
+
+export function useTrustedDevices(enabled = true) {
+  return useQuery({
+    queryKey: ['trusted-devices'],
+    enabled,
+    queryFn: async () => {
+      // The website's own device is known from its cookie; the phone says which token it holds.
+      const token = await savedDeviceToken();
+      const { data } = await api.get<TrustedDevice[]>('/api/v1/auth/devices', {
+        headers: token ? { 'X-Device-Token': token } : undefined,
+      });
+      return data;
+    },
+  });
+}
+
+export function useForgetDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: (id: unknown) => (id === 'all' ? 'Every device will confirm by email next time' : 'Device removed') },
+    mutationFn: (id: string) => api.delete(id === 'all' ? '/api/v1/auth/devices' : `/api/v1/auth/devices/${id}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['trusted-devices'] }),
   });
 }
