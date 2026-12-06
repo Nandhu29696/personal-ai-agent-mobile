@@ -155,7 +155,7 @@ function EmailDesktop() {
   const overview = useEmailOverview();
   const connected = overview.data?.status === 'active';
   const nav = (NAV.some((n) => n.key === params.category) ? params.category : 'needs_reply') as EmailCategory | 'all';
-  const messages = useEmailMessages(nav === 'all' ? null : nav, connected);
+  const messages = useEmailMessages(nav === 'all' ? null : nav, connected, (overview.data?.sync_interval_minutes ?? 5) * 60_000);
   const sync = useSyncEmail();
   const o = overview.data;
   const autoSyncing = useAutoSyncEmail(o);
@@ -256,7 +256,7 @@ function EmailMobile() {
   const [category, setCategory] = useState<EmailCategory | null>('needs_reply');
   const [open, setOpen] = useState<string | null>(null);
   const connected = overview.data?.status === 'active';
-  const messages = useEmailMessages(category, connected);
+  const messages = useEmailMessages(category, connected, (overview.data?.sync_interval_minutes ?? 5) * 60_000);
   const sync = useSyncEmail();
   const o = overview.data;
   const autoSyncing = useAutoSyncEmail(o);

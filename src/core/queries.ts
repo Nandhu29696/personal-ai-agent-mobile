@@ -453,6 +453,8 @@ export type EmailOverview = {
   last_sync_at: string | null;
   last_error: string | null;
   ai_enabled: boolean;
+  /** Minutes between Gmail checks, from the server's .env. */
+  sync_interval_minutes?: number;
 };
 
 export type EmailMessage = {
@@ -478,24 +480,24 @@ export type ThreadInsight = {
 
 export type Draft = { thread_id: string; to: string; subject: string; body: string; in_reply_to: string | null; generated_by: string };
 
-/** How often an open Email page reloads its list, and how old a sync may get before the
- * page asks for a fresh one itself (the worker normally syncs every 5 minutes). */
-const EMAIL_REFRESH_MS = 60_000;
-const EMAIL_STALE_MS = 5 * 60_000;
+/** How often an open Email page reloads and checks Gmail: the server's
+ * GMAIL_SYNC_INTERVAL_MINUTES (.env), the same schedule the worker syncs on. */
+const DEFAULT_EMAIL_INTERVAL_MIN = 5;
+const emailIntervalMs = (o: EmailOverview | undefined) => (o?.sync_interval_minutes ?? DEFAULT_EMAIL_INTERVAL_MIN) * 60_000;
 
 export const useEmailOverview = () =>
   useQuery({
     queryKey: ['email', 'overview'],
     queryFn: () => get<EmailOverview>('/api/v1/email/overview'),
-    refetchInterval: EMAIL_REFRESH_MS,
+    refetchInterval: (q) => emailIntervalMs(q.state.data),
   });
 
-export const useEmailMessages = (category: EmailCategory | null, enabled = true) =>
+export const useEmailMessages = (category: EmailCategory | null, enabled = true, intervalMs = DEFAULT_EMAIL_INTERVAL_MIN * 60_000) =>
   useQuery({
     queryKey: ['email', 'messages', category ?? 'all'],
     queryFn: () => get<EmailMessage[]>(`/api/v1/email/messages${category ? `?category=${category}` : ''}`),
     enabled,
-    refetchInterval: EMAIL_REFRESH_MS,
+    refetchInterval: intervalMs,
   });
 
 export const useThreadSummary = (threadId: string | null) =>
@@ -530,19 +532,21 @@ export function useAutoSyncEmail(overview: EmailOverview | undefined) {
   const lastTry = useRef(0);
   const connected = overview?.status === 'active';
   const lastSync = overview?.last_sync_at ?? null;
+  const every = emailIntervalMs(overview);
   const { mutate } = sync;
   useEffect(() => {
     if (!connected) return;
     const check = () => {
       const age = lastSync ? Date.now() - new Date(lastSync).getTime() : Infinity;
-      if (age < EMAIL_STALE_MS || Date.now() - lastTry.current < EMAIL_STALE_MS) return;
+      if (age < every || Date.now() - lastTry.current < every) return;
       lastTry.current = Date.now();
       mutate();
     };
     check();
-    const timer = setInterval(check, EMAIL_REFRESH_MS);
+    // Look a few times per interval, so a check is never much later than due.
+    const timer = setInterval(check, Math.min(every, 60_000));
     return () => clearInterval(timer);
-  }, [connected, lastSync, mutate]);
+  }, [connected, lastSync, every, mutate]);
   return sync.isPending;
 }
 

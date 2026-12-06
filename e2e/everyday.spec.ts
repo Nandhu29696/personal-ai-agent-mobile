@@ -290,3 +290,26 @@ test('a freshly checked mailbox isn’t checked again on opening Email', async (
   await page.waitForTimeout(1500);
   expect(api.calls.some((c) => c.path === '/api/v1/email/sync')).toBe(false);
 });
+
+test('Email follows the server’s check interval', async ({ page }) => {
+  const overview = (interval: number) => ({
+    status: 'active', counts: { needs_reply: 0, bills: 0, updates: 0, low_priority: 0, other: 0 },
+    last_sync_at: new Date(Date.now() - 10 * 60_000).toISOString(), last_error: null, ai_enabled: false,
+    sync_interval_minutes: interval,
+  });
+  let current = overview(15); // GMAIL_SYNC_INTERVAL_MINUTES=15: checked 10 minutes ago is fresh
+  const api = await fakeApi(page, {
+    'GET /api/v1/email/overview': () => current,
+    'GET /api/v1/email/messages': () => [],
+    'POST /api/v1/email/sync': () => ({ new_messages: 0 }),
+  });
+  const syncs = () => api.calls.filter((c) => c.path === '/api/v1/email/sync').length;
+  await page.goto('/email');
+  await expect.poll(() => api.calls.filter((c) => c.path.startsWith('/api/v1/email/messages')).length).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+  expect(syncs()).toBe(0);
+
+  current = overview(5); // with 5, the same mailbox is out of date
+  await page.reload();
+  await expect.poll(syncs).toBe(1);
+});
