@@ -90,6 +90,8 @@ export async function savedDeviceToken(): Promise<string | null> {
 type AuthState = {
   /** offline: the phone has a saved sign-in but couldn't reach the server to use it. */
   status: 'loading' | 'signedOut' | 'signedIn' | 'offline';
+  /** How this visit began: a sign-in just now, or a session that was still valid when the app opened. */
+  entry: 'signin' | 'restored' | null;
   user: User | null;
   /** Kept in memory only. The refresh token lives in the Keystore / Keychain (localStorage on web). */
   accessToken: string | null;
@@ -135,11 +137,13 @@ type AuthState = {
 let refreshing: Promise<string | null> | null = null;
 
 export const useAuth = create<AuthState>((set, get) => {
-  async function accept(pair: TokenPair) {
+  async function accept(pair: TokenPair, how: 'signin' | 'restored' = 'signin') {
     if (pair.refresh_token && !IS_WEB) await setToken(REFRESH_KEY, pair.refresh_token);
     if (pair.device_token && !IS_WEB) await setToken(DEVICE_KEY, pair.device_token);
     if (IS_WEB) await setToken(WEB_SESSION_KEY, '1');
-    set({ status: 'signedIn', user: pair.user, accessToken: pair.access_token, error: null, pending: null, gate: null });
+    // `entry` says how this visit began, for the welcome message; later token refreshes keep it.
+    const entry = get().status === 'signedIn' ? get().entry : how;
+    set({ status: 'signedIn', user: pair.user, accessToken: pair.access_token, error: null, pending: null, gate: null, entry });
   }
 
   /** The waiting sign-in can't finish (expired, stopped from the email, too many codes). */
@@ -158,7 +162,7 @@ export const useAuth = create<AuthState>((set, get) => {
   async function clear() {
     await deleteToken(REFRESH_KEY);
     await deleteToken(WEB_SESSION_KEY);
-    set({ status: 'signedOut', user: null, accessToken: null });
+    set({ status: 'signedOut', user: null, accessToken: null, entry: null });
   }
 
   // One refresh at a time, shared by every request that hit a 401.
@@ -170,7 +174,7 @@ export const useAuth = create<AuthState>((set, get) => {
       if (IS_WEB && !(await getToken(WEB_SESSION_KEY))) return null; // never signed in here
       try {
         const { data } = await api.post<TokenPair>('/api/v1/auth/refresh', IS_WEB ? {} : { refresh_token: stored });
-        await accept(data);
+        await accept(data, 'restored');
         return data.access_token;
       } catch (error) {
         if (isAxiosError(error) && error.response?.status === 401) await clear();
@@ -205,6 +209,7 @@ export const useAuth = create<AuthState>((set, get) => {
     error: null,
     pending: null,
     gate: null,
+    entry: null,
 
     bootstrap: async () => {
       // Web builds before the cookie change kept the token in localStorage: remove it.

@@ -6,6 +6,7 @@ import { api } from '@/core/api';
 import { useAuth, type User as AuthUser } from '@/core/auth-store';
 import { WebShell } from '@/components/web-shell';
 import { AssistantLauncher } from '@/components/chat/assistant-launcher';
+import { NotificationCentre } from '@/components/notification-centre';
 import { Offline } from '@/components/offline';
 import { registerForPush, usePushStatus } from '@/core/push';
 import { useResponsive } from '@/core/responsive';
@@ -42,10 +43,11 @@ export default function SignedInLayout() {
   if (mustSetUpMfa && !path.startsWith('/account/two-step')) return <Redirect href="/account/two-step?forced=1" />;
   const stack = <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.pageBase } }} />;
   // The web is a website at every width: its top bar sits above every signed-in page.
-  if (web) return <WebShell>{stack}</WebShell>;
+  if (web) return <WebShell><NotificationCentre />{stack}</WebShell>;
   // Phones: the assistant button floats over every screen.
   return (
     <View style={{ flex: 1 }}>
+      <NotificationCentre />
       {stack}
       <AssistantLauncher />
     </View>

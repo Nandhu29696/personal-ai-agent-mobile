@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PageTop, Pager, type PageInfo } from '@/components/pager';
 import { Avatar } from '@/components/profile-menu';
-import { Card, Chip, Pill, text } from '@/components/ui';
+import { Card, Pill, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { nextMfaOverride, useChangeMfa, useChangeRole, useChangeStatus, type AdminUser, type UserSort } from '@/core/queries';
 import { colors } from '@/core/theme';
@@ -12,6 +12,7 @@ import { colors } from '@/core/theme';
 /** Desktop web: users as a sortable, paged table. Phones use the cards in app/(app)/admin.tsx. */
 export const firstSort = (k: SortKey, cur: Sort): Sort => ({ key: k, asc: cur.key === k ? !cur.asc : k === 'name' });
 
+const TABLE_MIN = 880;
 type SortKey = UserSort['key'];
 const METHOD: Record<string, string> = { password: 'Password', google: 'Google', dev: 'Dev' };
 const when = (iso: string | null) =>
@@ -21,27 +22,43 @@ function confirmWeb(message: string) {
   return !!globalThis.confirm?.(message);
 }
 
+/** One round icon button in the Actions column. Its label is also its tooltip and screen-reader name. */
+function ActionIcon({ icon, label, onPress, disabled, tone, on }: {
+  icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void;
+  disabled?: boolean; tone?: 'danger' | 'accent'; on?: boolean;
+}) {
+  const color = tone === 'danger' ? colors.danger : tone === 'accent' ? colors.accentDark : colors.body;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, selected: on }}
+      disabled={disabled} onPress={onPress}
+      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
+        styles.icon, on && { backgroundColor: colors.accentSoft }, (hovered || pressed) && styles.iconHover, disabled && { opacity: 0.4 }]}>
+      <Ionicons name={icon} size={18} color={color} />
+    </Pressable>
+  );
+}
+
 function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
   const role = useChangeRole();
   const status = useChangeStatus();
   const mfa = useChangeMfa();
-  const [manage, setManage] = useState(false);
   const admin = u.roles.includes('admin');
   const self = u.id === me;
   const busy = role.isPending || status.isPending || mfa.isPending;
   const error = role.error ?? status.error ?? mfa.error;
   const nextMfa = nextMfaOverride(u.mfa_override);
+  const mfaLabel = nextMfa === true ? 'Require 2-step' : nextMfa === false ? 'Exempt from 2-step' : 'Use the app-wide 2-step setting';
   return (
     <View style={styles.rowWrap}>
       <View style={styles.tr}>
         <View style={[styles.colUser, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
           <Avatar user={{ ...u, avatar_url: null, email_verified: false }} size={34} />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={text.strong} numberOfLines={1}>{u.display_name ?? u.email.split('@')[0]}{self ? ' (you)' : ''}</Text>
             <Text style={text.muted} numberOfLines={1}>{u.email}</Text>
           </View>
         </View>
-        <View style={[styles.colRoles, { flexDirection: 'row', gap: 6 }]}>
+        <View style={[styles.colRoles, styles.cellRow]}>
           {admin && <Pill label="Admin" color={colors.warn} bg={colors.warnSoft} />}
           <Pill label="Member" color={colors.accentDark} bg={colors.accentSoft} />
         </View>
@@ -58,33 +75,30 @@ function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
         <Text style={[styles.cell, styles.colMethod]} numberOfLines={1}>{u.sign_in_methods.map((m) => METHOD[m] ?? m).join(', ') || '—'}</Text>
         <Text style={[styles.cell, styles.colDate]} numberOfLines={1}>{when(u.created_at)}</Text>
         <Text style={[styles.cell, styles.colDate]} numberOfLines={1}>{when(u.last_login_at)}</Text>
-        {!self && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Manage ${u.email}`} accessibilityState={{ expanded: manage }}
-            onPress={() => setManage((v) => !v)} style={styles.manage}>
-            <Ionicons name="ellipsis-horizontal" size={18} color={colors.body} />
-          </Pressable>
-        )}
-        {!self && manage && (
-        <View style={[styles.colActions, { flexDirection: 'row', gap: 6 }]}>
+        <View style={[styles.colActions, styles.cellRow]}>
+          {self ? <Text style={text.muted}>—</Text> : (
             <>
-              <Chip label={nextMfa === true ? 'Require 2-step' : nextMfa === false ? 'Exempt 2-step' : '2-step: default'} disabled={busy}
+              <ActionIcon icon="shield-checkmark-outline" label={mfaLabel} disabled={busy}
+                on={u.mfa_override === true}
                 onPress={() => mfa.mutate({ id: u.id, override: nextMfa })} />
-              {u.mfa_enabled && (
-                <Chip label="Reset 2-step" tone="danger" disabled={busy}
+              {u.mfa_enabled ? (
+                <ActionIcon icon="refresh-outline" label="Reset 2-step" tone="danger" disabled={busy}
                   onPress={() => confirmWeb(`Reset two-step sign-in for ${u.email}? They are signed out everywhere and must set up an authenticator again if it's required.`)
                     && mfa.mutate({ id: u.id, override: u.mfa_override ?? null, reset: true })} />
-              )}
-              <Chip label={admin ? 'Remove admin' : 'Make admin'} disabled={busy}
+              ) : <View style={styles.icon} />}
+              <ActionIcon icon={admin ? 'star' : 'star-outline'} label={admin ? 'Remove admin' : 'Make admin'} disabled={busy} on={admin}
                 onPress={() => confirmWeb(`${admin ? 'Remove admin role from' : 'Make admin:'} ${u.email}?`)
                   && role.mutate({ id: u.id, role: 'admin', grant: !admin })} />
-              <Chip label={u.status === 'active' ? 'Disable' : 'Enable'} tone={u.status === 'active' ? 'danger' : 'accent'} disabled={busy}
+              <ActionIcon icon={u.status === 'active' ? 'ban-outline' : 'checkmark-circle-outline'}
+                label={u.status === 'active' ? 'Disable account' : 'Enable account'}
+                tone={u.status === 'active' ? 'danger' : 'accent'} disabled={busy}
                 onPress={() => confirmWeb(u.status === 'active'
                   ? `Disable ${u.email}? They are signed out everywhere and can't sign in until enabled.`
                   : `Enable ${u.email}?`)
                   && status.mutate({ id: u.id, status: u.status === 'active' ? 'disabled' : 'active' })} />
             </>
+          )}
         </View>
-        )}
       </View>
       {error && <Text style={styles.error}>{errorMessage(error)}</Text>}
     </View>
@@ -107,9 +121,12 @@ function Head({ label, k, style, sort, onSort }: { label: string; k?: SortKey; s
 export function AdminTable({ users, me, sort, onSort, paged }: {
   users: AdminUser[]; me: string | undefined; sort: Sort; onSort: (k: SortKey) => void; paged: PageInfo;
 }) {
+  const [width, setWidth] = useState(0);
   return (
     <Card>
       <PageTop paged={paged} />
+      <ScrollView horizontal showsHorizontalScrollIndicator onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View style={{ width: Math.max(TABLE_MIN, width) }}>
       <View style={[styles.tr, styles.thead]}>
         <Head sort={sort} onSort={onSort} label="User" k="name" style={styles.colUser} />
         <Head sort={sort} onSort={onSort} label="Roles" style={styles.colRoles} />
@@ -118,10 +135,13 @@ export function AdminTable({ users, me, sort, onSort, paged }: {
         <Head sort={sort} onSort={onSort} label="Sign-in" style={styles.colMethod} />
         <Head sort={sort} onSort={onSort} label="Joined" k="created_at" style={styles.colDate} />
         <Head sort={sort} onSort={onSort} label="Last sign-in" k="last_login_at" style={styles.colDate} />
+        <Head sort={sort} onSort={onSort} label="Actions" style={styles.colActions} />
       </View>
       {users.length ? users.map((u) => <UserRow key={u.id} u={u} me={me} />) : (
         <View style={{ padding: 28, alignItems: 'center' }}><Text style={text.muted}>No users match.</Text></View>
       )}
+      </View>
+      </ScrollView>
       <Pager paged={paged} noun="users" />
     </Card>
   );
@@ -129,19 +149,20 @@ export function AdminTable({ users, me, sort, onSort, paged }: {
 
 const styles = StyleSheet.create({
   rowWrap: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
-  tr: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  // One width per column, shared by the header and every row, so each value sits under its title.
+  tr: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
   thead: { backgroundColor: 'rgba(242,244,249,0.6)', borderBottomWidth: 1, borderBottomColor: colors.lineSoft, paddingVertical: 10 },
   th: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   cell: { fontSize: 13, color: colors.body },
-  // Fixed columns don't shrink, so dates stay on one line; the user column takes what's left.
-  colUser: { flex: 1, minWidth: 170 },
-  colRoles: { width: 130, flexShrink: 0 },
-  colStatus: { width: 74, flexShrink: 0 },
-  colMfa: { width: 76, flexShrink: 0 },
-  colMethod: { width: 70, flexShrink: 0 },
-  colDate: { width: 96, flexShrink: 0 },
-  // Too many buttons for a column: they sit on a line of their own under the person.
-  colActions: { flexBasis: '100%', flexWrap: 'wrap', justifyContent: 'flex-start', paddingLeft: 44 },
-  manage: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  cellRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  colUser: { flex: 1, flexBasis: 0, minWidth: 150 },
+  colRoles: { width: 128, flexShrink: 0 },
+  colStatus: { width: 72, flexShrink: 0 },
+  colMfa: { width: 72, flexShrink: 0 },
+  colMethod: { width: 72, flexShrink: 0 },
+  colDate: { width: 80, flexShrink: 0 },
+  colActions: { width: 146, flexShrink: 0 },
+  icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  iconHover: { backgroundColor: colors.chip },
   error: { color: colors.danger, fontSize: 12, paddingHorizontal: 16, paddingBottom: 10 },
 });

@@ -58,8 +58,12 @@ api.interceptors.response.use(
   },
 );
 
+/** For calls that wait on the AI model (summaries, drafts), which can take longer than other requests. */
+export const AI_TIMEOUT_MS = 60_000;
+
 export function errorMessage(error: unknown): string {
   if (isAxiosError(error)) {
+    if (!error.response && error.code === 'ECONNABORTED') return 'This took too long. Try again in a moment.';
     if (!error.response) return `Can't reach the Personal AI Agent server at ${API_BASE_URL}.`;
     const detail = (error.response.data as { detail?: unknown } | undefined)?.detail;
     if (typeof detail === 'string') return detail;

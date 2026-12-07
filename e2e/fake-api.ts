@@ -66,6 +66,15 @@ export async function fakeApi(page: Page, routes: Record<string, Handler>): Prom
         const signedIn = ((await api.routes['POST /api/v1/auth/refresh'](null, req)) as { user: typeof USER }).user;
         return { ...signedIn, profile: { ...signedIn.profile, ...(body as object) } };
       },
+      // Asked for on every signed-in page by the notification pop-ups: nothing to announce.
+      'GET /api/v1/announcements': () => [],
+      'GET /api/v1/approvals': () => [],
+      'GET /api/v1/reminders': () => [],
+      'GET /api/v1/notifications/preferences': () => ({
+        whatsapp_available: false, whatsapp_number: null, whatsapp_verified: false, push_enabled: false,
+        email_enabled: false, whatsapp_enabled: false, quiet_hours_enabled: false, quiet_start: '22:00',
+        quiet_end: '07:00', routing: {},
+      }),
       ...routes,
     },
     calls: [],

@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
-import { api } from './api';
+import { AI_TIMEOUT_MS, api } from './api';
 import { API_BASE_URL } from './config';
 import { savedDeviceToken, useAuth, type User } from './auth-store';
 
@@ -148,7 +148,7 @@ export const useApprovals = () =>
   useQuery({ queryKey: ['approvals'], queryFn: () => get<Approval[]>('/api/v1/approvals') });
 
 export const useReminders = () =>
-  useQuery({ queryKey: ['reminders'], queryFn: () => get<Reminder[]>('/api/v1/reminders') });
+  useQuery({ queryKey: ['reminders'], queryFn: () => get<Reminder[]>('/api/v1/reminders'), refetchInterval: 60_000 });
 
 export const useNotifications = () =>
   useQuery({ queryKey: ['notifications'], queryFn: () => get<NotificationItem[]>('/api/v1/notifications') });
@@ -555,7 +555,7 @@ export const useEmailMessages = (category: EmailCategory | null, enabled = true,
 export const useThreadSummary = (threadId: string | null) =>
   useQuery({
     queryKey: ['email', 'summary', threadId],
-    queryFn: () => get<ThreadInsight>(`/api/v1/email/threads/${threadId}/summary`),
+    queryFn: () => api.get<ThreadInsight>(`/api/v1/email/threads/${threadId}/summary`, { timeout: AI_TIMEOUT_MS }).then((r) => r.data),
     enabled: !!threadId,
     retry: false,
   });
@@ -620,7 +620,7 @@ export function useTasksFromThread() {
   const invalidate = useInvalidate();
   return useMutation({
     meta: { success: (_v: string, d: Approval[]) => (d.length ? `${d.length} ${d.length === 1 ? 'task' : 'tasks'} sent for your approval` : 'No tasks found in this email') },
-    mutationFn: (threadId: string) => api.post<Approval[]>(`/api/v1/email/threads/${threadId}/tasks`, {}).then((r) => r.data),
+    mutationFn: (threadId: string) => api.post<Approval[]>(`/api/v1/email/threads/${threadId}/tasks`, {}, { timeout: AI_TIMEOUT_MS }).then((r) => r.data),
     onSuccess: invalidate,
   });
 }
@@ -629,7 +629,7 @@ export function useDraftReply() {
   return useMutation({
     meta: { success: 'Draft ready' },
     mutationFn: ({ threadId, instructions }: { threadId: string; instructions?: string }) =>
-      api.post<Draft>(`/api/v1/email/threads/${threadId}/draft`, { instructions: instructions || null }).then((r) => r.data),
+      api.post<Draft>(`/api/v1/email/threads/${threadId}/draft`, { instructions: instructions || null }, { timeout: AI_TIMEOUT_MS }).then((r) => r.data),
   });
 }
 
@@ -1384,5 +1384,40 @@ export function useForgetDevice() {
     meta: { success: (id: unknown) => (id === 'all' ? 'Every device will confirm by email next time' : 'Device removed') },
     mutationFn: (id: string) => api.delete(id === 'all' ? '/api/v1/auth/devices' : `/api/v1/auth/devices/${id}`),
     onSettled: () => qc.invalidateQueries({ queryKey: ['trusted-devices'] }),
+  });
+}
+
+// ---------- Announcements ----------
+
+export type Announcement = { id: string; title: string; message: string; level: 'info' | 'warning'; created_at: string; expires_at: string | null };
+
+/** What the admins have announced and is still running. Shown once per person, by the notification centre. */
+export const useAnnouncements = (enabled = true) =>
+  useQuery({
+    queryKey: ['announcements'],
+    queryFn: () => get<Announcement[]>('/api/v1/announcements'),
+    enabled,
+    refetchInterval: 5 * 60_000,
+  });
+
+export const useAdminAnnouncements = () =>
+  useQuery({ queryKey: ['admin', 'announcements'], queryFn: () => get<Announcement[]>('/api/v1/admin/announcements') });
+
+export function usePostAnnouncement() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Announcement posted' },
+    mutationFn: (body: { title: string; message: string; level: 'info' | 'warning'; days: number }) =>
+      api.post<Announcement>('/api/v1/admin/announcements', body).then((r) => r.data),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['admin', 'announcements'] }); void qc.invalidateQueries({ queryKey: ['announcements'] }); },
+  });
+}
+
+export function useDeleteAnnouncement() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Announcement removed' },
+    mutationFn: (id: string) => api.delete(`/api/v1/admin/announcements/${id}`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['admin', 'announcements'] }); void qc.invalidateQueries({ queryKey: ['announcements'] }); },
   });
 }

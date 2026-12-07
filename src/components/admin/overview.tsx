@@ -9,7 +9,7 @@ import { useAdminAudit, useAdminOverview, useAdminUsers, type AdminOverview } fr
 import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors, type AgentKey } from '@/core/theme';
 
-export type Section = 'overview' | 'agents' | 'assistant' | 'users' | 'roles' | 'activity' | 'health' | 'settings';
+export type Section = 'overview' | 'agents' | 'assistant' | 'users' | 'roles' | 'activity' | 'health' | 'announcements' | 'settings';
 
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '–');
 const short = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });

@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { ActivitySection } from '@/components/admin/activity';
 import { AgentsSection } from '@/components/admin/agents';
+import { AnnouncementsSection } from '@/components/admin/announcements';
 import { AssistantSection } from '@/components/admin/assistant';
 import { HealthSection } from '@/components/admin/health';
 import { OverviewSection, type Section } from '@/components/admin/overview';
@@ -33,6 +34,7 @@ const SECTIONS: { key: Section; label: string; short: string; icon: IconName }[]
   { key: 'roles', label: 'Roles', short: 'Roles', icon: 'shield-checkmark-outline' },
   { key: 'activity', label: 'Activity log', short: 'Activity', icon: 'list-outline' },
   { key: 'health', label: 'System health', short: 'Health', icon: 'pulse-outline' },
+  { key: 'announcements', label: 'Announcements', short: 'News', icon: 'megaphone-outline' },
   { key: 'settings', label: 'Server settings', short: 'Settings', icon: 'options-outline' },
 ];
 const isSection = (s: unknown): s is Section => SECTIONS.some((x) => x.key === s);
@@ -266,6 +268,7 @@ export default function AdminArea() {
       : section === 'roles' ? <RolesSection openUsers={(r) => { setUserFilter(r); change('users'); }} />
         : section === 'activity' ? <ActivitySection />
           : section === 'settings' ? <SettingsSection />
+          : section === 'announcements' ? <AnnouncementsSection />
           : <HealthSection />;
 
   return (

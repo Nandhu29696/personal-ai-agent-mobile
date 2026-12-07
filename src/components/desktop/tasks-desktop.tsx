@@ -335,14 +335,16 @@ export function TasksDesktop() {
               const agent = (t.source_agent in AGENTS ? t.source_agent : 'task') as AgentKey;
               const isOpen = open?.id === t.id;
               return (
-                <Pressable key={t.id} onPress={() => openTask(isOpen ? undefined : t.id)} accessibilityRole="button"
-                  accessibilityLabel={isOpen ? `Close ${t.title}` : `Open ${t.title}`} accessibilityState={{ expanded: isOpen }}
+                // The row itself is not a button (it holds three real ones: select, open and complete);
+                // clicking its empty space still opens the task.
+                <Pressable key={t.id} onPress={() => openTask(isOpen ? undefined : t.id)} focusable={false}
                   style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.tr, styles.row,
                     { borderLeftColor: t.priority === 'high' && t.status === 'open' ? colors.danger : 'transparent' },
                     (hovered || isOpen) && styles.rowHover, isOpen && styles.rowOpen]}>
                   <Check on={selected.has(t.id)} label={`Select ${t.title}`} onPress={() => toggle(t.id)} />
                   <View style={{ flex: 1, gap: 2, minWidth: 140 }}>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${t.title}`} onPress={() => openTask(isOpen ? undefined : t.id)}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={isOpen ? `Close ${t.title}` : `Open ${t.title}`}
+                      accessibilityState={{ expanded: isOpen }} onPress={() => openTask(isOpen ? undefined : t.id)}>
                       <Text style={[styles.title, t.status === 'done' && styles.doneText]} numberOfLines={1}>{t.title}</Text>
                     </Pressable>
                     {fromCalendar(t) ? (

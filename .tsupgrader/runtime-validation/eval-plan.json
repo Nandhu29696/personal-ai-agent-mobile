@@ -1,0 +1,69 @@
+{
+  "generatedAt": "2026-12-07T09:29:55Z",
+  "generatedOnPlatform": "win32",
+  "projectType": "webapp",
+  "devServer": {
+    "command": "npx",
+    "args": [
+      "expo",
+      "start",
+      "--web",
+      "--port",
+      "8092",
+      "--clear"
+    ],
+    "env": {
+      "EXPO_PUBLIC_API_BASE_URL": "http://localhost:8010",
+      "NODE_ENV": "development"
+    },
+    "url": "http://localhost:8092/",
+    "readyTimeoutSeconds": 180
+  },
+  "assertions": [
+    {
+      "name": "typescript-check",
+      "kind": "process",
+      "command": "npm",
+      "args": [
+        "run",
+        "typecheck"
+      ],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "dev-server-serves-home",
+      "kind": "http-probe",
+      "startCommand": "npx",
+      "startArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8092",
+        "--clear"
+      ],
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://localhost:8010",
+        "NODE_ENV": "development"
+      },
+      "url": "http://localhost:8092/",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "tests-pass",
+      "kind": "process",
+      "command": "npm",
+      "args": [
+        "run",
+        "e2e"
+      ],
+      "verificationMethod": "test-results",
+      "expected": "0",
+      "timeoutSeconds": 600
+    }
+  ]
+}
