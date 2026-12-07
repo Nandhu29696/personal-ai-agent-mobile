@@ -314,10 +314,10 @@ function TrustedDevicesSection() {
   );
 }
 
-function AccountSection() {
+function SecuritySection() {
   const account = useAccount();
-  const exportData = useEmailExport();
   const signOutEverywhere = useAuth((s) => s.signOutEverywhere);
+  const user = useAuth((s) => s.user);
   const [error, setError] = useState<string | null>(null);
 
   const confirmSignOutAll = () => {
@@ -335,7 +335,7 @@ function AccountSection() {
 
   return (
     <>
-      <SectionTitle>Account</SectionTitle>
+      <SectionTitle>Security</SectionTitle>
       <Card>
         {account.data?.has_password && (
           <Row onPress={go('/account/password')}>
@@ -344,6 +344,34 @@ function AccountSection() {
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Row>
         )}
+        <Row onPress={go('/account/two-step')}>
+          <Ionicons name="shield-checkmark-outline" size={20} color={colors.fg} />
+          <View style={{ flex: 1 }}>
+            <Text style={text.strong}>Two-step sign-in</Text>
+            <Text style={text.muted}>
+              {user?.mfa_enabled ? 'On: an authenticator app code is asked at sign-in' : user?.mfa_required ? 'Required: set it up now' : 'Off: add an authenticator app for extra safety'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Row>
+        <Row last onPress={confirmSignOutAll}>
+          <Ionicons name="phone-portrait-outline" size={20} color={colors.fg} />
+          <Text style={[text.strong, { flex: 1 }]}>Sign out of all devices</Text>
+        </Row>
+      </Card>
+      {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+      {account.data?.has_password && <TrustedDevicesSection />}
+    </>
+  );
+}
+
+function AccountSection() {
+  const account = useAccount();
+  const exportData = useEmailExport();
+  return (
+    <>
+      <SectionTitle>Account</SectionTitle>
+      <Card>
         <Row onPress={exportData.isPending ? undefined : () => exportData.mutate()}>
           <Ionicons name="download-outline" size={20} color={colors.fg} />
           <View style={{ flex: 1 }}>
@@ -354,20 +382,13 @@ function AccountSection() {
           </View>
           {exportData.isPending && <ActivityIndicator color={colors.accent} />}
         </Row>
-        <Row onPress={confirmSignOutAll}>
-          <Ionicons name="phone-portrait-outline" size={20} color={colors.fg} />
-          <Text style={[text.strong, { flex: 1 }]}>Sign out of all devices</Text>
-        </Row>
         <Row last onPress={go('/account/delete')}>
           <Ionicons name="trash-outline" size={20} color={colors.danger} />
           <Text style={[text.strong, { flex: 1, color: colors.danger }]}>Delete account</Text>
           <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </Row>
       </Card>
-      {(exportData.isError || error) && (
-        <Text style={styles.error} accessibilityRole="alert">{error ?? errorMessage(exportData.error)}</Text>
-      )}
-      {account.data?.has_password && <TrustedDevicesSection />}
+      {exportData.isError && <Text style={styles.error} accessibilityRole="alert">{errorMessage(exportData.error)}</Text>}
       {account.data && (
         <Text style={text.muted}>
           Signed in with {account.data.sign_in_methods.map((m) => (m === 'password' ? 'email and password' : m === 'google' ? 'Google' : 'developer sign-in')).join(' and ')}.
@@ -388,6 +409,7 @@ const SECTIONS: { key: string; label: string; icon: IconName }[] = [
   { key: 'connections', label: 'Connections', icon: 'link-outline' },
   { key: 'assistant', label: 'Assistant', icon: 'sparkles-outline' },
   { key: 'alerts', label: 'Alerts', icon: 'notifications-outline' },
+  { key: 'security', label: 'Security', icon: 'lock-closed-outline' },
   { key: 'account', label: 'Account and privacy', icon: 'shield-checkmark-outline' },
 ];
 
@@ -442,10 +464,13 @@ function SettingsDesktop() {
         <LinkRow last icon="shield-checkmark-outline" title="Approvals" note="Actions waiting for your OK" onPress={go('/approvals')} />
       </Card>
     );
+  } else if (section === 'security') {
+    body = <SecuritySection />;
   } else {
     body = (
       <>
-        <AccountSection />
+        <SecuritySection />
+      <AccountSection />
         <View style={{ flexDirection: 'row', marginTop: 4 }}>
           <View style={{ width: 200 }}><Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={signOut} /></View>
         </View>

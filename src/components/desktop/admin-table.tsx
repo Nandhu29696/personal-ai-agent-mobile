@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PageTop, Pager, type PageInfo } from '@/components/pager';
 import { Avatar } from '@/components/profile-menu';
 import { Card, Chip, Pill, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
-import { useChangeRole, useChangeStatus, type AdminUser, type UserSort } from '@/core/queries';
+import { nextMfaOverride, useChangeMfa, useChangeRole, useChangeStatus, type AdminUser, type UserSort } from '@/core/queries';
 import { colors } from '@/core/theme';
 
 /** Desktop web: users as a sortable, paged table. Phones use the cards in app/(app)/admin.tsx. */
@@ -23,10 +24,13 @@ function confirmWeb(message: string) {
 function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
   const role = useChangeRole();
   const status = useChangeStatus();
+  const mfa = useChangeMfa();
+  const [manage, setManage] = useState(false);
   const admin = u.roles.includes('admin');
   const self = u.id === me;
-  const busy = role.isPending || status.isPending;
-  const error = role.error ?? status.error;
+  const busy = role.isPending || status.isPending || mfa.isPending;
+  const error = role.error ?? status.error ?? mfa.error;
+  const nextMfa = nextMfaOverride(u.mfa_override);
   return (
     <View style={styles.rowWrap}>
       <View style={styles.tr}>
@@ -46,12 +50,30 @@ function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
             ? <Pill label="Active" color={colors.accentDark} bg={colors.accentSoft} />
             : <Pill label="Disabled" color={colors.danger} bg={colors.dangerSoft} />}
         </View>
+        <View style={styles.colMfa}>
+          {u.mfa_enabled ? <Pill label="On" color={colors.accentDark} bg={colors.accentSoft} />
+            : u.mfa_required ? <Pill label="Required" color={colors.warn} bg={colors.warnSoft} />
+            : u.mfa_override === false ? <Pill label="Exempt" /> : <Pill label="Off" />}
+        </View>
         <Text style={[styles.cell, styles.colMethod]} numberOfLines={1}>{u.sign_in_methods.map((m) => METHOD[m] ?? m).join(', ') || '—'}</Text>
         <Text style={[styles.cell, styles.colDate]} numberOfLines={1}>{when(u.created_at)}</Text>
         <Text style={[styles.cell, styles.colDate]} numberOfLines={1}>{when(u.last_login_at)}</Text>
-        <View style={[styles.colActions, { flexDirection: 'row', gap: 6, justifyContent: 'flex-end' }]}>
-          {!self && (
+        {!self && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Manage ${u.email}`} accessibilityState={{ expanded: manage }}
+            onPress={() => setManage((v) => !v)} style={styles.manage}>
+            <Ionicons name="ellipsis-horizontal" size={18} color={colors.body} />
+          </Pressable>
+        )}
+        {!self && manage && (
+        <View style={[styles.colActions, { flexDirection: 'row', gap: 6 }]}>
             <>
+              <Chip label={nextMfa === true ? 'Require 2-step' : nextMfa === false ? 'Exempt 2-step' : '2-step: default'} disabled={busy}
+                onPress={() => mfa.mutate({ id: u.id, override: nextMfa })} />
+              {u.mfa_enabled && (
+                <Chip label="Reset 2-step" tone="danger" disabled={busy}
+                  onPress={() => confirmWeb(`Reset two-step sign-in for ${u.email}? They are signed out everywhere and must set up an authenticator again if it's required.`)
+                    && mfa.mutate({ id: u.id, override: u.mfa_override ?? null, reset: true })} />
+              )}
               <Chip label={admin ? 'Remove admin' : 'Make admin'} disabled={busy}
                 onPress={() => confirmWeb(`${admin ? 'Remove admin role from' : 'Make admin:'} ${u.email}?`)
                   && role.mutate({ id: u.id, role: 'admin', grant: !admin })} />
@@ -61,8 +83,8 @@ function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
                   : `Enable ${u.email}?`)
                   && status.mutate({ id: u.id, status: u.status === 'active' ? 'disabled' : 'active' })} />
             </>
-          )}
         </View>
+        )}
       </View>
       {error && <Text style={styles.error}>{errorMessage(error)}</Text>}
     </View>
@@ -92,10 +114,10 @@ export function AdminTable({ users, me, sort, onSort, paged }: {
         <Head sort={sort} onSort={onSort} label="User" k="name" style={styles.colUser} />
         <Head sort={sort} onSort={onSort} label="Roles" style={styles.colRoles} />
         <Head sort={sort} onSort={onSort} label="Status" style={styles.colStatus} />
+        <Head sort={sort} onSort={onSort} label="2-step" style={styles.colMfa} />
         <Head sort={sort} onSort={onSort} label="Sign-in" style={styles.colMethod} />
         <Head sort={sort} onSort={onSort} label="Joined" k="created_at" style={styles.colDate} />
         <Head sort={sort} onSort={onSort} label="Last sign-in" k="last_login_at" style={styles.colDate} />
-        <View style={styles.colActions} />
       </View>
       {users.length ? users.map((u) => <UserRow key={u.id} u={u} me={me} />) : (
         <View style={{ padding: 28, alignItems: 'center' }}><Text style={text.muted}>No users match.</Text></View>
@@ -107,7 +129,7 @@ export function AdminTable({ users, me, sort, onSort, paged }: {
 
 const styles = StyleSheet.create({
   rowWrap: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
-  tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  tr: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   thead: { backgroundColor: 'rgba(242,244,249,0.6)', borderBottomWidth: 1, borderBottomColor: colors.lineSoft, paddingVertical: 10 },
   th: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   cell: { fontSize: 13, color: colors.body },
@@ -115,8 +137,11 @@ const styles = StyleSheet.create({
   colUser: { flex: 1, minWidth: 170 },
   colRoles: { width: 130, flexShrink: 0 },
   colStatus: { width: 74, flexShrink: 0 },
+  colMfa: { width: 76, flexShrink: 0 },
   colMethod: { width: 70, flexShrink: 0 },
   colDate: { width: 96, flexShrink: 0 },
-  colActions: { width: 196, flexShrink: 0 },
+  // Too many buttons for a column: they sit on a line of their own under the person.
+  colActions: { flexBasis: '100%', flexWrap: 'wrap', justifyContent: 'flex-start', paddingLeft: 44 },
+  manage: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   error: { color: colors.danger, fontSize: 12, paddingHorizontal: 16, paddingBottom: 10 },
 });

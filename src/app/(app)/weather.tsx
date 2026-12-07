@@ -113,7 +113,34 @@ function useAddMyLocation() {
       setBusy(false);
     }
   };
-  return { run, busy, error };
+  const save = async (place: PlaceSearchResult, label: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await add.mutateAsync({ ...place, label });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { run, save, busy, error };
+}
+
+/** When location is blocked: the biggest town in the device's time zone ("Asia/Kolkata" is Kolkata), as a one-tap guess. */
+function useZoneGuess(enabled: boolean): PlaceSearchResult | null {
+  const [guess, setGuess] = useState<PlaceSearchResult | null>(null);
+  useEffect(() => {
+    if (!enabled || guess) return;
+    let zone = '';
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* no guess */ }
+    const city = zone.split('/').pop()?.replace(/_/g, ' ');
+    if (!city || /^(UTC|GMT|Etc)/i.test(zone)) return;
+    let live = true;
+    searchPlaces(city).then((r) => { if (live && r[0]) setGuess(r[0]); }).catch(() => {});
+    return () => { live = false; };
+  }, [enabled, guess]);
+  return guess;
 }
 
 function MyLocationRow({ busy, onPress }: { busy: boolean; onPress: () => void }) {
@@ -131,17 +158,19 @@ function SetUpFromLocation({ onSearch }: { onSearch: () => void }) {
   const [permission, setPermission] = useState<LocationPermission | null>(null);
   const tried = useRef(false);
   useEffect(() => {
-    // Already allowed (e.g. earlier on this site or phone): set it up without another tap.
+    // Set it up on arrival: straight away when already allowed, or by asking the browser or
+    // phone for permission. Only a blocked location waits for the person.
     locationPermission().then((p) => {
       setPermission(p);
-      if (p === 'granted' && !tried.current) {
+      if ((p === 'granted' || p === 'prompt') && !tried.current) {
         tried.current = true;
         mine.run('Home');
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const blocked = permission === 'denied' || permission === 'unavailable';
+  const blocked = permission === 'denied' || permission === 'unavailable' || (!!mine.error && !mine.busy);
+  const guess = useZoneGuess(blocked && !mine.busy);
   return (
     <Card style={{ padding: 16, gap: 10 }}>
       <Text style={text.strong}>Weather for where you are</Text>
@@ -162,6 +191,10 @@ function SetUpFromLocation({ onSearch }: { onSearch: () => void }) {
           <Button label={blocked ? 'Search for your town' : 'Search for a town instead'} icon={blocked ? 'search' : undefined}
             variant={blocked ? 'primary' : 'secondary'} onPress={onSearch} />
         </View>
+      )}
+      {blocked && !mine.busy && guess && (
+        <Button label={`Use ${guess.name.split(',')[0]} (from your time zone)`} icon="location-outline" variant="secondary"
+          onPress={() => mine.save(guess, 'Home')} />
       )}
       {blocked && !mine.error && (
         <Text style={text.muted}>

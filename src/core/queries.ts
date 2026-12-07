@@ -503,7 +503,7 @@ export type EmailOverview = {
   mailboxes?: Mailbox[];
   /** Minutes between mailbox checks, from the server's .env. */
   sync_interval_minutes?: number;
-  /** Days of inbox mail fetched and kept (the person's choice, 1 to 30). */
+  /** Days of inbox mail shown (the person's choice, 1 to 30). */
   sync_days?: number;
 };
 
@@ -560,13 +560,12 @@ export const useThreadSummary = (threadId: string | null) =>
     retry: false,
   });
 
-/** How many days of inbox mail to fetch and keep. Fewer removes older mail at once; more
- * fetches the longer window at the next check. */
+/** How many days of inbox mail to show. Mail is read live, so the new window applies at once. */
 export function useEmailSyncDays() {
   const qc = useQueryClient();
   return useMutation({
     ...optimistic<number, EmailOverview>(qc, { queryKey: ['email', 'overview'], exact: true }, (o, days) => ({ ...o, sync_days: days })),
-    meta: { success: (days: number) => `Keeping the last ${days} day${days === 1 ? '' : 's'} of mail` },
+    meta: { success: (days: number) => `Showing the last ${days} day${days === 1 ? '' : 's'} of mail` },
     mutationFn: (days: number) => api.put<EmailOverview>('/api/v1/email/settings', { sync_days: days }).then((r) => r.data),
     onSuccess: (data) => {
       qc.setQueryData<EmailOverview>(['email', 'overview'], (o) => ({ ...o, ...data }));
@@ -1052,7 +1051,18 @@ export const isAdmin = (user: User | null | undefined) => !!user?.roles?.include
 export type AdminUser = {
   id: string; email: string; display_name: string | null; status: 'active' | 'disabled';
   roles: string[]; sign_in_methods: string[]; created_at: string; last_login_at: string | null;
+  email_verified?: boolean;
+  /** Has an authenticator app. */
+  mfa_enabled?: boolean;
+  /** true: required, false: exempt, null: follows the app-wide setting. */
+  mfa_override?: boolean | null;
+  /** Required right now. */
+  mfa_required?: boolean;
 };
+
+/** Admin: the next step in the cycle default, required, exempt. */
+export const nextMfaOverride = (current: boolean | null | undefined): boolean | null =>
+  current == null ? true : current ? false : null;
 export type AdminStats = { users: number; active_last_7_days: number; disabled: number; admins: number };
 export type AdminJob = {
   name: string; last_run_at: string | null; last_started_at: string | null;
@@ -1190,13 +1200,14 @@ export const useAdminRequestLogs = (q: string, statusCode: string, limit = 25, o
 
 export type UserSort = { key: 'name' | 'created_at' | 'last_login_at'; asc: boolean };
 
-export const useAdminUsers = (q: string, role: string | null, page?: { limit: number; offset: number; sort?: UserSort }) =>
+export const useAdminUsers = (q: string, role: string | null, page?: { limit: number; offset: number; sort?: UserSort }, mfa: 'on' | 'off' | null = null) =>
   useQuery({
-    queryKey: ['admin', 'users', q, role, page],
+    queryKey: ['admin', 'users', q, role, mfa, page],
     queryFn: () => {
       const params = new URLSearchParams({ limit: String(page?.limit ?? 100), offset: String(page?.offset ?? 0) });
       if (q.trim()) params.set('q', q.trim());
       if (role) params.set('role', role);
+      if (mfa) params.set('mfa', mfa);
       if (page?.sort) {
         params.set('sort', page.sort.key);
         params.set('order', page.sort.asc ? 'asc' : 'desc');
@@ -1227,6 +1238,16 @@ export function useChangeStatus() {
     meta: { success: (v: { status: 'active' | 'disabled' }) => (v.status === 'disabled' ? 'Account disabled' : 'Account enabled') },
     mutationFn: ({ id, status }: { id: string; status: 'active' | 'disabled' }) =>
       api.post<AdminUser>(`/api/v1/admin/users/${id}/status`, { status }).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useChangeMfa() {
+  const invalidate = useInvalidateAdmin();
+  return useMutation({
+    meta: { success: (v: { reset?: boolean }) => (v.reset ? 'Two-step sign-in reset' : 'Two-step setting saved') },
+    mutationFn: ({ id, override, reset }: { id: string; override: boolean | null; reset?: boolean }) =>
+      api.post<AdminUser>(`/api/v1/admin/users/${id}/mfa`, { override, reset: !!reset }).then((r) => r.data),
     onSuccess: invalidate,
   });
 }

@@ -15,7 +15,7 @@ export const colors = {
   lineSoft: '#eef0f5',
   fg: '#15171c',
   body: '#474c58',
-  muted: '#7a808c',
+  muted: '#5d6472',
   chip: '#f0f2f7',
   accent: '#0e7a6c',
   accentDark: '#0b6458',

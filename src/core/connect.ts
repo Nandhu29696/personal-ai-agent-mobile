@@ -37,25 +37,25 @@ export async function connectedOutcome(service: Integration['service']): Promise
   if (!MAIL.has(service)) return { ok: true, message: `${name} connected.` };
   try {
     const { data } = await api.post<{
-      new_messages: number;
+      listed: number;
       status: 'not_connected' | 'active' | 'needs_reauth';
       last_error: string | null;
     }>('/api/v1/email/sync');
     if (data.status !== 'active' || data.last_error) {
       return {
         ok: false,
-        message: data.last_error ?? `${name} connected, but the first sync needs attention.`,
+        message: data.last_error ?? `${name} connected, but reading your mail needs attention.`,
       };
     }
-    const count = data.new_messages;
+    const count = data.listed;
     return {
       ok: true,
       message: count
-        ? `${name} connected. Synced ${count} recent email${count === 1 ? '' : 's'}.`
-        : `${name} connected. Recent email is up to date.`,
+        ? `${name} connected. Found ${count} recent email${count === 1 ? '' : 's'}.`
+        : `${name} connected. Your inbox has no recent email.`,
     };
   } catch (error) {
-    return { ok: false, message: `${name} connected, but sync failed: ${errorMessage(error)}` };
+    return { ok: false, message: `${name} connected, but reading your mail failed: ${errorMessage(error)}` };
   }
 }
 

@@ -59,6 +59,7 @@ function TopBar() {
   const path = usePathname();
   const admin = isAdmin(useAuth((s) => s.user));
   const { width } = useResponsive();
+  const [more, setMore] = useState(false);
   const links = admin ? [...LINKS, ADMIN_LINK] : LINKS;
   // Same website at every width; smaller windows drop the clock, then the brief button,
   // shorten the assistant bar and let the nav pills scroll sideways.
@@ -95,10 +96,23 @@ function TopBar() {
         {width >= 820 ? (
           <View style={styles.tabs} accessibilityRole="tablist">{nav}</View>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist"
-            style={{ marginTop: 10 }} contentContainerStyle={[styles.tabs, { marginTop: 0 }]}>
-            {nav}
-          </ScrollView>
+          <View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist"
+              scrollEventThrottle={32}
+              onScroll={(ev) => {
+                const { contentOffset, contentSize, layoutMeasurement } = ev.nativeEvent;
+                setMore(contentOffset.x + layoutMeasurement.width < contentSize.width - 8);
+              }}
+              onContentSizeChange={(w, _h) => setMore(w > width)}
+              style={{ marginTop: 10 }} contentContainerStyle={[styles.tabs, { marginTop: 0 }]}>
+              {nav}
+            </ScrollView>
+            {more && (
+              <View pointerEvents="none" style={styles.fade}>
+                <Ionicons name="chevron-forward" size={16} color={colors.body} />
+              </View>
+            )}
+          </View>
         )}
       </View>
     </View>
@@ -128,7 +142,7 @@ export function Footer() {
         <Link href="/privacy" style={styles.footerText}>Privacy</Link>
         <Link href="/terms" style={styles.footerText}>Terms</Link>
         <Link href="/contact" style={styles.footerText}>Contact</Link>
-        <Text style={styles.footerText}>Nothing is sent, booked or paid without your OK</Text>
+        <Text style={[styles.footerText, { flexShrink: 1, minWidth: 220 }]}>Nothing is sent, booked or paid without your OK</Text>
       </View>
     </View>
   );
@@ -148,6 +162,7 @@ const styles = StyleSheet.create({
   date: { fontSize: 17, color: colors.muted },
   time: { fontSize: 17, color: colors.fg, fontWeight: '500' },
   round: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', ...shadow.card },
+  fade: { position: 'absolute', right: 0, top: 10, bottom: 0, width: 36, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 8, backgroundColor: 'rgba(244,246,250,0.85)' },
   tabs: { flexDirection: 'row', alignSelf: 'flex-start', gap: 4, padding: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)', marginTop: 8 },
   tab: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: radius.pill, fontSize: 14, fontWeight: '500', color: colors.body },
   tabSmall: { paddingHorizontal: 14, paddingVertical: 8, fontSize: 13 },

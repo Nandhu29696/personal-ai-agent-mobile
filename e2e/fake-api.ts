@@ -51,6 +51,11 @@ export const USER = {
 };
 
 export async function fakeApi(page: Page, routes: Record<string, Handler>): Promise<FakeApi> {
+  // The web app only asks for a session when this browser has had one (see auth-store.ts), so
+  // tests that start signed in say so up front.
+  await page.addInitScript(() => {
+    try { localStorage.setItem('personal-ai-agent.web_session', '1'); } catch { /* blocked */ }
+  });
   const api: FakeApi = {
     routes: {
       // Signed in: the web app asks for a fresh access token with its cookie on start-up.

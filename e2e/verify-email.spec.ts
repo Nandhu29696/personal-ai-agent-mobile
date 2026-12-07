@@ -7,19 +7,19 @@ import { USER, failWith, fakeApi } from './fake-api';
 
 const UNCONFIRMED = { ...USER, email_verified: false };
 
-test('after sign-up, the code confirms the email', async ({ page }) => {
-  let signedUp = false;
+test('after sign-up, the code confirms the email and then signs in', async ({ page }) => {
+  let confirmed = false;
   const api = await fakeApi(page, {
-    'POST /api/v1/auth/refresh': () => (signedUp
-      ? { access_token: 'test', refresh_token: null, expires_in: 900, user: UNCONFIRMED }
+    'POST /api/v1/auth/refresh': () => (confirmed
+      ? { access_token: 'test', refresh_token: null, expires_in: 900, user: USER }
       : failWith(401, 'Sign in to continue')),
-    'POST /api/v1/auth/register': () => {
-      signedUp = true;
-      return { access_token: 'test', refresh_token: null, expires_in: 900, user: UNCONFIRMED };
+    'POST /api/v1/auth/register': () => ({ status: 'verify_email', email: 'sam@example.test', retry_after: 60, mail_sent: true }),
+    'POST /api/v1/auth/email/confirm': (body) => {
+      if ((body as { code: string }).code !== '482913') return failWith(400, "That code isn't right. 4 tries left.");
+      confirmed = true;
+      return { ok: true };
     },
-    'POST /api/v1/auth/email/verify': (body) => ((body as { code: string }).code === '482913'
-      ? { ...USER, email_verified: true }
-      : failWith(400, "That code isn't right. 4 tries left.")),
+    'POST /api/v1/auth/login': () => ({ access_token: 'test', refresh_token: null, expires_in: 900, user: USER }),
   });
   await page.goto('/login?mode=register');
   await page.getByRole('textbox', { name: 'Your name' }).fill('Sam');
@@ -31,17 +31,16 @@ test('after sign-up, the code confirms the email', async ({ page }) => {
   // The sign-up already sent one, so resending waits.
   await expect(page.getByRole('button', { name: /Send again in \d+s/ })).toBeDisabled();
 
-  const code = page.getByRole('textbox', { name: '6-digit code' });
+  const code = page.getByRole('textbox', { name: '6-digit code from the email' });
   await code.fill('111111');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText("That code isn't right. 4 tries left.")).toBeVisible();
-
   await code.fill('482 913');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('sam@example.test is confirmed.')).toBeVisible();
-  const calls = api.calls.filter((c) => c.path === '/api/v1/auth/email/verify').map((c) => c.body);
-  expect(calls).toEqual([{ code: '111111' }, { code: '482913' }]);
-  expect(api.calls.some((c) => c.path === '/api/v1/auth/email/code')).toBe(false);
+  await expect(page).not.toHaveURL(/login/);
+  const calls = api.calls.filter((c) => c.path === '/api/v1/auth/email/confirm').map((c) => c.body);
+  expect(calls).toEqual([
+    { email: 'sam@example.test', code: '111111' },
+    { email: 'sam@example.test', code: '482913' },
+  ]);
 });
 
 test('an unconfirmed account sees a reminder, and the resend wait comes from the server', async ({ page }) => {

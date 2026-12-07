@@ -7,7 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { PageTop, Pager, usePaged } from '@/components/pager';
 import { InboxWindow } from '@/components/inbox-window';
-import { Button, Card, Chip, go, LoadError, Pill, Screen, text } from '@/components/ui';
+import { Button, Card, Chip, go, LoadError, Pill, Screen, Skeleton, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { connectService } from '@/core/connect';
 import {
@@ -222,7 +222,8 @@ function EmailDesktop() {
   const o = overview.data;
   const autoSyncing = useAutoSyncEmail(o);
   const list = messages.data ?? [];
-  const open = list.find((m) => m.gmail_id === params.m) ?? null;
+  // The reader never sits empty: with nothing picked, the newest message is open.
+  const open = list.find((m) => m.gmail_id === params.m) ?? (compact ? null : list[0] ?? null);
   const paged = usePaged(list, undefined, nav);
   const several = (o?.mailboxes?.length ?? 0) > 1;
 
@@ -263,7 +264,7 @@ function EmailDesktop() {
         <Card style={[desk.list, compact && desk.listCompact]}>
           <PageTop paged={paged} />
           {messages.isLoading ? (
-            <View style={desk.empty}><ActivityIndicator color={PURPLE} /></View>
+            <View style={{ padding: 12 }}><Skeleton rows={6} height={64} /></View>
           ) : messages.isError ? (
             <View style={{ padding: 14 }}><LoadError what="your email" error={messages.error} onRetry={() => void messages.refetch()} /></View>
           ) : !list.length ? (
@@ -343,7 +344,7 @@ function EmailMobile() {
       )}
     >
       {overview.isLoading ? (
-        <ActivityIndicator color={PURPLE} />
+        <Skeleton rows={4} height={64} />
       ) : overview.isError ? (
         <Text style={styles.error}>{errorMessage(overview.error)}</Text>
       ) : !connected ? (
@@ -366,7 +367,7 @@ function EmailMobile() {
           {o?.last_error && <Text style={styles.error}>Last check failed: {o.last_error}</Text>}
 
           {messages.isLoading ? (
-            <ActivityIndicator color={PURPLE} />
+            <Skeleton rows={5} height={72} />
           ) : messages.isError ? (
             <LoadError what="your email" error={messages.error} onRetry={() => void messages.refetch()} />
           ) : !messages.data?.length ? (

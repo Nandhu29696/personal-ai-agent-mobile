@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Head from 'expo-router/head';
-import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Backdrop } from '@/components/backdrop';
@@ -151,7 +151,7 @@ export function Chip({ label, icon, onPress, disabled, tone = 'default', selecte
 }) {
   const color = tone === 'accent' ? colors.accentDark : tone === 'danger' ? colors.danger : colors.fg;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled, selected }} disabled={disabled} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled, selected }} disabled={disabled} onPress={onPress} hitSlop={8}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.chip, tone === 'accent' && { backgroundColor: colors.accentSoft },
         (hovered || pressed) && styles.chipHover, disabled && { opacity: 0.5 }]}>
@@ -213,14 +213,35 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, co
       onPress={onPress}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
-        primary ? { backgroundColor: color ?? colors.accent } : styles.buttonSecondary,
+        primary ? { backgroundColor: disabled ? '#c4c9d1' : color ?? colors.accent } : styles.buttonSecondary,
         hovered && !disabled && (primary ? styles.buttonHover : styles.buttonSecondaryHover),
-        (pressed || disabled) && { opacity: 0.6 },
+        pressed && { opacity: 0.6 },
+        disabled && !primary && { opacity: 0.5 },
       ]}
     >
-      {icon && <Ionicons name={icon} size={18} color={primary ? '#fff' : colors.fg} />}
-      <Text style={[styles.buttonText, { color: primary ? '#fff' : colors.fg }]}>{label}</Text>
+      {icon && <Ionicons name={icon} size={18} color={primary ? (disabled ? '#6b7280' : '#fff') : colors.fg} />}
+      <Text style={[styles.buttonText, { color: primary ? (disabled ? '#6b7280' : '#fff') : colors.fg }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** Grey placeholder rows that pulse while a list loads, so the page doesn't jump when data arrives. */
+export function Skeleton({ rows = 3, height = 54 }: { rows?: number; height?: number }) {
+  const [pulse] = useState(() => new Animated.Value(0.45));
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 0.45, duration: 700, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return (
+    <View accessibilityLabel="Loading" accessibilityRole="progressbar" style={{ gap: 10 }}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Animated.View key={i} style={{ height, borderRadius: radius.md, backgroundColor: colors.lineSoft, opacity: pulse }} />
+      ))}
+    </View>
   );
 }
 

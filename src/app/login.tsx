@@ -17,6 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/backdrop';
 import { CheckEmail } from '@/components/check-email';
 import { GoogleWebButton } from '@/components/google-web-button';
+import { MfaCode } from '@/components/mfa-code';
+import { VerifySignup } from '@/components/verify-signup';
 import { useAuth } from '@/core/auth-store';
 import { isGoogleSignInAvailable } from '@/core/google';
 import { useResponsive } from '@/core/responsive';
@@ -26,7 +28,7 @@ type Mode = 'signin' | 'register';
 
 export default function Login() {
   const { wide } = useResponsive();
-  const { status, user, busy, error, pending, signInWithGoogle, signInWithPassword, register, devLogin, clearError } = useAuth();
+  const { status, user, busy, error, pending, gate, signInWithGoogle, signInWithPassword, register, devLogin, clearError } = useAuth();
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<Mode>(params.mode === 'register' ? 'register' : 'signin');
   const [name, setName] = useState('');
@@ -35,9 +37,9 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const googleReady = isGoogleSignInAvailable();
 
-  // A new password account goes on to confirm its email (it can skip that with "Later").
+  // Signed in: a person who must set up two-step sign-in goes there first.
   if (status === 'signedIn') {
-    return <Redirect href={mode === 'register' && user && !user.email_verified ? '/verify-email?fresh=1' : '/today'} />;
+    return <Redirect href={user?.mfa_required && !user.mfa_enabled ? '/account/two-step?forced=1' : '/today'} />;
   }
 
   const switchMode = (next: Mode) => {
@@ -54,6 +56,21 @@ export default function Login() {
   return (
     <SafeAreaView style={styles.root}>
       <Backdrop />
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+      {wide && (
+        <View style={styles.side}>
+          <Text style={styles.sideTitle}>Your day, handled by seven assistants.</Text>
+          {AGENT_ORDER.map((key) => (
+            <View key={key} style={styles.sideRow}>
+              <View style={[styles.agentDot, { backgroundColor: AGENTS[key].soft }]}>
+                <Ionicons name={AGENTS[key].icon} size={14} color={AGENTS[key].color} />
+              </View>
+              <Text style={styles.sideText}>{AGENTS[key].title}</Text>
+            </View>
+          ))}
+          <Text style={styles.sideNote}>Nothing is sent, booked or paid without your OK.</Text>
+        </View>
+      )}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
@@ -66,7 +83,7 @@ export default function Login() {
               ))}
             </View>
           </View>
-          {pending ? <CheckEmail pending={pending} /> : (
+          {gate?.kind === 'verify' ? <VerifySignup gate={gate} /> : gate?.kind === 'mfa' ? <MfaCode /> : pending ? <CheckEmail pending={pending} /> : (
             <>
             <Text style={styles.h1}>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</Text>
             <Text style={styles.lede}>Seven assistants for your tasks, alerts, weather, email, news, trips and health.</Text>
@@ -103,9 +120,9 @@ export default function Login() {
               )}
               {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
               <Pressable accessibilityRole="button" disabled={!canSubmit || busy} onPress={submit}
-                style={({ pressed }) => [styles.primary, (!canSubmit || busy || pressed) && { opacity: 0.6 }]}>
+                style={({ pressed }) => [styles.primary, (!canSubmit && !busy) && styles.primaryOff, pressed && { opacity: 0.8 }]}>
                 {busy ? <ActivityIndicator color="#fff" /> : (
-                  <Text style={styles.primaryText}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Text>
+                  <Text style={[styles.primaryText, !canSubmit && { color: '#6b7280' }]}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Text>
                 )}
               </Pressable>
             </View>
@@ -146,6 +163,7 @@ export default function Login() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -154,6 +172,11 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.pageBase },
   content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, gap: 14 },
   contentWide: { width: '100%', maxWidth: 460, alignSelf: 'center', paddingTop: 64 },
+  side: { flex: 1, maxWidth: 520, justifyContent: 'center', paddingHorizontal: 56, gap: 16, backgroundColor: colors.lineSoft },
+  sideTitle: { fontSize: 32, fontWeight: '700', color: colors.fg, letterSpacing: -0.8, lineHeight: 38, marginBottom: 8 },
+  sideRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sideText: { fontSize: 15, color: colors.body },
+  sideNote: { fontSize: 13, color: colors.muted, marginTop: 16 },
   brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   logo: { width: 52, height: 52, borderRadius: 15, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   logoLetter: { fontSize: 26, fontWeight: '800', color: '#fff' },
@@ -170,6 +193,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 11.5, color: colors.muted, marginTop: -4 },
   error: { color: colors.danger, fontSize: 13 },
   primary: { height: 52, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  primaryOff: { backgroundColor: '#c4c9d1' },
   primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { flex: 1, height: 1, backgroundColor: colors.line },

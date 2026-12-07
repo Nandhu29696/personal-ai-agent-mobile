@@ -61,11 +61,10 @@ test('the code from the email signs in, and a wrong one says so', async ({ page 
   });
   await signIn(page);
   const code = page.getByRole('textbox', { name: '6-digit code from the email' });
+  // The sixth digit submits by itself.
   await code.fill('111111');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText("That code isn't right. 4 tries left.")).toBeVisible();
   await code.fill('482 913');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page).not.toHaveURL(/login/);
 });
 

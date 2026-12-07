@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CodeInput } from '@/components/code-input';
 import { SpamHint } from '@/components/spam-hint';
 import { useAuth, type PendingLogin } from '@/core/auth-store';
 import { colors, radius } from '@/core/theme';
@@ -38,8 +39,8 @@ export function CheckEmail({ pending }: { pending: PendingLogin }) {
   }, [checkPending, expired, pending.challengeId]);
 
   const digits = code.replace(/\D/g, '');
-  const submit = () => {
-    if (digits.length === 6 && !busy) void confirmLoginCode(digits);
+  const submit = (d = digits) => {
+    if (d.length === 6 && !busy) void confirmLoginCode(d);
   };
   const resend = async () => {
     setResending(true);
@@ -92,16 +93,17 @@ export function CheckEmail({ pending }: { pending: PendingLogin }) {
         <View style={styles.line} /><Text style={styles.or}>or enter the 6-digit code</Text><View style={styles.line} />
       </View>
 
-      <View style={styles.codeRow}>
-        <TextInput value={code} onChangeText={(v) => { setCode(v); if (error) clearError(); }}
-          placeholder="000000" placeholderTextColor={colors.line} keyboardType="number-pad"
-          autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={7} onSubmitEditing={submit}
-          style={styles.code} accessibilityLabel="6-digit code from the email" />
-        <Pressable accessibilityRole="button" disabled={digits.length !== 6 || busy} onPress={submit}
-          style={({ pressed }) => [styles.confirm, (digits.length !== 6 || busy || pressed) && { opacity: 0.55 }]}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Confirm</Text>}
-        </Pressable>
-      </View>
+      <CodeInput value={code} onChange={(v) => { setCode(v); if (error) clearError(); }} onSubmit={submit}
+        label="6-digit code from the email" invalid={!!error} />
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: digits.length !== 6 || busy }}
+        disabled={digits.length !== 6 || busy} onPress={() => submit()}
+        style={({ pressed }) => [styles.confirm, digits.length !== 6 && styles.confirmOff, pressed && { opacity: 0.8 }]}>
+        {busy ? <ActivityIndicator color="#fff" /> : (
+          <Text style={[styles.primaryText, digits.length !== 6 && styles.primaryTextOff]}>
+            {digits.length === 6 ? 'Confirm' : `Enter the ${6 - digits.length} remaining digit${6 - digits.length === 1 ? '' : 's'}`}
+          </Text>
+        )}
+      </Pressable>
       {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
       {resent && !error && <Text style={styles.ok} accessibilityRole="alert">New email sent. The earlier link and code no longer work.</Text>}
 
@@ -148,12 +150,9 @@ const styles = StyleSheet.create({
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { flex: 1, height: 1, backgroundColor: colors.line },
   or: { color: colors.muted, fontSize: 12 },
-  codeRow: { flexDirection: 'row', gap: 10 },
-  code: {
-    flex: 1, minWidth: 0, height: 52, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface,
-    fontSize: 22, letterSpacing: 8, textAlign: 'center', color: colors.fg, fontWeight: '600',
-  },
-  confirm: { height: 52, paddingHorizontal: 22, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  confirm: { height: 52, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  confirmOff: { backgroundColor: colors.chip, borderWidth: 1, borderColor: colors.line },
+  primaryTextOff: { color: colors.muted, fontWeight: '600' },
   primary: { height: 52, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   error: { color: colors.danger, fontSize: 13 },

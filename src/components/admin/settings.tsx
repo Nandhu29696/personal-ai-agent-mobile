@@ -40,9 +40,20 @@ function SettingRow({ s, typed, onType, onReset, resetting }: {
       </View>
       <View style={{ gap: 4, alignItems: 'flex-end' }}>
         <View style={styles.inputLine}>
-          <TextInput value={shown} onChangeText={onType} inputMode="numeric" keyboardType="number-pad"
-            accessibilityLabel={`${s.label} (${s.unit})`} style={[styles.input, error && styles.inputError]} />
-          <Text style={text.muted}>{s.unit}</Text>
+          {s.min === 0 && s.max === 1 ? (
+            // An on/off setting: a switch instead of typing 0 or 1.
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: shown === '1' }}
+              accessibilityLabel={s.label} onPress={() => onType(shown === '1' ? '0' : '1')}
+              style={[styles.track, shown === '1' && styles.trackOn]}>
+              <View style={[styles.knob, shown === '1' && styles.knobOn]} />
+            </Pressable>
+          ) : (
+            <>
+              <TextInput value={shown} onChangeText={onType} inputMode="numeric" keyboardType="number-pad"
+                accessibilityLabel={`${s.label} (${s.unit})`} style={[styles.input, error && styles.inputError]} />
+              <Text style={text.muted}>{s.unit}</Text>
+            </>
+          )}
         </View>
         {error && <Text style={styles.error}>{error}</Text>}
         {s.overridden && typed === undefined && (
@@ -108,6 +119,10 @@ export function SettingsSection() {
 }
 
 const styles = StyleSheet.create({
+  track: { width: 48, height: 28, borderRadius: 14, backgroundColor: colors.line, padding: 3, justifyContent: 'center' },
+  trackOn: { backgroundColor: colors.accent },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff' },
+  knobOn: { alignSelf: 'flex-end' },
   intro: { padding: 14 },
   group: { padding: 16, gap: 4 },
   groupTitle: { fontSize: 15, fontWeight: '700', color: colors.fg, marginBottom: 6 },

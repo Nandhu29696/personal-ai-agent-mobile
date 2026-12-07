@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { FormModal } from '@/components/form-modal';
 import { PagedList } from '@/components/pager';
 import { Button, Card, LoadError, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
 import {
@@ -222,8 +223,7 @@ function AddMedication({ onDone }: { onDone?: () => void }) {
   };
 
   return (
-    <Card style={{ padding: 20, gap: 16 }}>
-      <Text style={styles.cardTitle}>Add a medicine</Text>
+    <View style={{ gap: 16 }}>
       <Field label="Name" value={name} onChangeText={setName} placeholder="Vitamin D" maxLength={120} />
       <Field label="Dose, as on the label" value={dose} onChangeText={setDose} placeholder="1 tablet" maxLength={120} />
       <View style={styles.wrap}>
@@ -275,7 +275,7 @@ function AddMedication({ onDone }: { onDone?: () => void }) {
       </View>
       <Text style={text.muted}>Reminders only. Always follow the dose your doctor or pharmacist gave you.</Text>
       <Button label={add.isPending ? 'Saving…' : 'Save medicine'} icon="checkmark" disabled={add.isPending} onPress={save} />
-    </Card>
+    </View>
   );
 }
 
@@ -335,7 +335,7 @@ function AppointmentRow({ appt, last }: { appt: Appointment; last: boolean }) {
   );
 }
 
-function AddAppointment() {
+function AddAppointment({ onDone }: { onDone?: () => void }) {
   const add = useOneAtATime(useAddAppointment());
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
@@ -361,12 +361,12 @@ function AddAppointment() {
       onSuccess: () => {
         setTitle(''); setDate(''); setTime(''); setPlace(''); setNotes('');
         setDoctor(''); setSpecialty(''); setPhone(''); setKind('other');
+        onDone?.();
       },
     });
   };
   return (
-    <Card style={{ padding: 20, gap: 14 }}>
-      <Text style={styles.cardTitle}>Add an appointment</Text>
+    <View style={{ gap: 14 }}>
       <Field label="What" value={title} onChangeText={setTitle} placeholder="Dentist check-up" maxLength={120} />
       <View style={{ gap: 8 }}>
         <Text style={styles.label}>Type</Text>
@@ -398,7 +398,16 @@ function AddAppointment() {
       <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="No food after 10 pm" maxLength={500} />
       <Text style={text.muted}>You’ll get a reminder the evening before and an hour before.</Text>
       <Button label={add.isPending ? 'Saving…' : 'Save appointment'} icon="calendar-outline" disabled={add.isPending} onPress={save} />
-    </Card>
+    </View>
+  );
+}
+
+function SectionHead({ title, addLabel, onAdd }: { title: string; addLabel: string; onAdd: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <SectionTitle>{title}</SectionTitle>
+      <View style={{ minWidth: 150 }}><Button label={addLabel} icon="add" onPress={onAdd} /></View>
+    </View>
   );
 }
 
@@ -408,6 +417,7 @@ export default function Medicines() {
   const on = !!profile.data?.enabled;
   const meds = useMedications(on);
   const appts = useAppointments(on);
+  const [adding, setAdding] = useState<'medicine' | 'appointment' | null>(null);
 
   if (profile.data && !on) {
     return (
@@ -432,8 +442,8 @@ export default function Medicines() {
         </Text>
       )}
       <View style={[styles.columns, !wide && { flexDirection: 'column' }]}>
-        <View style={[styles.column, { flex: 3 }]}>
-          <SectionTitle>Medicines</SectionTitle>
+        <View style={[styles.column, { flex: 1 }]}>
+          <SectionHead title="Medicines" addLabel="Add a medicine" onAdd={() => setAdding('medicine')} />
           {meds.isLoading ? <ActivityIndicator color={colors.accent} />
             : meds.isError ? <LoadError what="your medicines" error={meds.error} onRetry={() => void meds.refetch()} />
               : meds.data?.length ? <PagedList items={meds.data} noun="medicines" card={false} render={(m) => <MedicationCard key={m.id} med={m} />} />
@@ -449,18 +459,20 @@ export default function Medicines() {
             </View>
           )}
 
-          <SectionTitle>Appointments</SectionTitle>
+          <SectionHead title="Appointments" addLabel="Add an appointment" onAdd={() => setAdding('appointment')} />
           {appts.isLoading ? <ActivityIndicator color={colors.accent} />
             : appts.isError ? <LoadError what="your appointments" error={appts.error} onRetry={() => void appts.refetch()} />
             : appts.data?.length ? (
               <PagedList items={appts.data} noun="appointments" render={(a, last) => <AppointmentRow key={a.id} appt={a} last={last} />} />
             ) : <Card style={{ padding: 18 }}><Text style={text.body}>No appointments yet.</Text></Card>}
         </View>
-        <View style={[styles.column, { flex: 2 }]}>
-          <AddMedication />
-          <AddAppointment />
-        </View>
       </View>
+      <FormModal visible={adding === 'medicine'} title="Add a medicine" onClose={() => setAdding(null)}>
+        <AddMedication onDone={() => setAdding(null)} />
+      </FormModal>
+      <FormModal visible={adding === 'appointment'} title="Add an appointment" onClose={() => setAdding(null)}>
+        <AddAppointment onDone={() => setAdding(null)} />
+      </FormModal>
     </Screen>
   );
 }

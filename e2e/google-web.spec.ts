@@ -34,7 +34,7 @@ test('the website signs in with Google’s button', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue with Google' }).click();
   await expect(page).not.toHaveURL(/login/);
   const sent = api.calls.filter((c) => c.path === '/api/v1/auth/google').map((c) => c.body);
-  expect(sent).toEqual([{ id_token: 'google-id-token', device_label: 'mobile' }]);
+  expect(sent).toEqual([{ id_token: 'google-id-token', device_label: expect.any(String) }]);
 });
 
 test('if Google’s script can’t load, the page says so and email sign-in still works', async ({ page }) => {

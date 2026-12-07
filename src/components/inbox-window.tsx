@@ -5,14 +5,14 @@ import { AGENTS, colors } from '@/core/theme';
 
 const CHOICES = [3, 7, 14, 30];
 
-/** "Keep mail from the last N days": what is fetched from Gmail or Outlook and kept here. */
+/** "Show mail from the last N days": read from Gmail or Outlook when you open the page. */
 export function InboxWindow({ overview, compact }: { overview: EmailOverview | undefined; compact?: boolean }) {
   const save = useEmailSyncDays();
   const days = overview?.sync_days ?? 14;
   return (
     <View style={[styles.box, compact && { paddingHorizontal: 0 }]}>
-      <Text style={styles.label} nativeID="inbox-window">Keep mail from the last</Text>
-      <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabelledBy="inbox-window" accessibilityLabel="Days of mail to keep">
+      <Text style={styles.label} nativeID="inbox-window">Show mail from the last</Text>
+      <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabelledBy="inbox-window" accessibilityLabel="Days of mail to show">
         {CHOICES.map((d) => {
           const on = d === days;
           return (
@@ -24,7 +24,7 @@ export function InboxWindow({ overview, compact }: { overview: EmailOverview | u
           );
         })}
       </View>
-      <Text style={styles.note}>Older mail is removed from Personal AI Agent (never from your mailbox).</Text>
+      <Text style={styles.note}>Mail is read from your mailbox when you look and isn’t stored by Personal AI Agent.</Text>
     </View>
   );
 }

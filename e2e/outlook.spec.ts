@@ -27,14 +27,14 @@ test('with no mailbox yet, Email offers Gmail and Outlook, and Outlook connects'
       authorization_url: new URL('/integrations?status=confirm&finish=one-time-code-456&service=outlook', page.url()).toString(),
     }),
     'POST /api/v1/integrations/microsoft/finish': () => { connected = true; return { status: 'connected', reason: null, service: 'outlook' }; },
-    'POST /api/v1/email/sync': () => ({ new_messages: 2, status: 'active', last_error: null }),
+    'POST /api/v1/email/sync': () => ({ listed: 2, status: 'active', last_error: null }),
   });
   await page.goto('/email');
   await expect(page.getByText('Connect your email')).toBeVisible();
   await expect(page.getByRole('button', { name: /Connect Gmail$/ })).toBeVisible();
   await page.getByRole('button', { name: /Connect Outlook$/ }).click();
 
-  await expect(page.getByText('Outlook connected. Synced 2 recent emails.')).toBeVisible();
+  await expect(page.getByText('Outlook connected. Found 2 recent emails.')).toBeVisible();
   const start = api.calls.find((c) => c.path === '/api/v1/integrations/microsoft/outlook/connect');
   expect((start?.body as { return_to: string }).return_to).toMatch(/\/integrations$/);
   const finish = api.calls.find((c) => c.path === '/api/v1/integrations/microsoft/finish');

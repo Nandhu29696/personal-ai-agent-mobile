@@ -1,4 +1,4 @@
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
@@ -16,6 +16,8 @@ import { colors } from '@/core/theme';
 export default function SignedInLayout() {
   const status = useAuth((s) => s.status);
   const userId = useAuth((s) => s.user?.id);
+  const mustSetUpMfa = useAuth((s) => !!s.user?.mfa_required && !s.user?.mfa_enabled);
+  const path = usePathname();
   const { web } = useResponsive();
 
   useEffect(() => {
@@ -36,6 +38,8 @@ export default function SignedInLayout() {
   if (status === 'loading') return null;
   if (status === 'signedOut') return <Redirect href="/login" />;
   if (status === 'offline') return <Offline />;
+  // An admin (or the app-wide setting) requires two-step sign-in: set it up before anything else.
+  if (mustSetUpMfa && !path.startsWith('/account/two-step')) return <Redirect href="/account/two-step?forced=1" />;
   const stack = <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.pageBase } }} />;
   // The web is a website at every width: its top bar sits above every signed-in page.
   if (web) return <WebShell>{stack}</WebShell>;

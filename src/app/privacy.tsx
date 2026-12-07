@@ -18,7 +18,7 @@ export default function Privacy() {
         'Sign-in sessions (device name and times): to keep you signed in and let you sign out other devices.',
         'Tasks, reminders, trips, saved places, news interests and alert settings: to provide each assistant.',
         'If you turn on WhatsApp alerts: your phone number.',
-        'If you connect Gmail or Outlook: sender, subject, date, labels and a short snippet of recent messages, plus summaries, for the number of days you choose (3, 7, 14 or 30; 14 unless you change it). Never the full body.',
+        'If you connect Gmail or Outlook: your recent messages (sender, subject, date and a short snippet) are read from your mailbox when you open the Email page, and held in the server’s memory for a few minutes so the page is quick. Thread summaries are made on request and kept in memory for up to an hour. None of this is written to our database. Only the time we last looked for new mail is saved. For the number of days you choose (3, 7, 14 or 30; 14 unless you change it).',
         'If you connect Google Calendar, Gmail or Outlook: access tokens, encrypted with AES-256-GCM.',
         'A log of security events, such as a password change.',
       ]} />

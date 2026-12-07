@@ -106,6 +106,7 @@ test('a medicine and an appointment keep their details', async ({ page }) => {
     'POST /api/v1/health/appointments': () => ({ id: 'a1' }),
   });
   await page.goto('/health/medicines');
+  await page.getByRole('button', { name: 'Add a medicine' }).click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Metformin');
   await page.getByRole('textbox', { name: 'What it’s for (optional)' }).fill('Blood sugar');
   await page.getByRole('textbox', { name: 'How to take it (optional)' }).fill('With breakfast');
@@ -114,6 +115,9 @@ test('a medicine and an appointment keep their details', async ({ page }) => {
   await expect.poll(() => api.calls.find((c) => c.path === '/api/v1/health/medications' && c.method === 'POST')?.body)
     .toMatchObject({ name: 'Metformin', purpose: 'Blood sugar', instructions: 'With breakfast', prescribed_by: 'Dr Rao' });
 
+  // Saving closes the popup.
+  await expect(page.getByRole('button', { name: 'Save medicine' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add an appointment' }).click();
   await page.getByRole('textbox', { name: 'What', exact: true }).fill('Check-up');
   await page.getByRole('radio', { name: 'Dental' }).click();
   await page.getByRole('textbox', { name: 'Doctor or clinic (optional)' }).fill('Smile Clinic');

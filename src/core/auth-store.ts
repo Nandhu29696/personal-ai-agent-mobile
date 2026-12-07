@@ -11,6 +11,9 @@ import { disableWebPush } from './web-push';
 const REFRESH_KEY = 'personal-ai-agent.refresh_token';
 // Phone: proof this device already confirmed a sign-in by email (the website keeps it in an
 // httpOnly cookie instead). It survives sign-out, so signing back in here needs no email.
+/** Web only: a flag (not a secret) that this browser has a session cookie, so a first visit
+ * doesn't call /auth/refresh just to be told 401. */
+const WEB_SESSION_KEY = 'personal-ai-agent.web_session';
 const DEVICE_KEY = 'personal-ai-agent.device_token';
 
 export type User = {
@@ -21,6 +24,10 @@ export type User = {
   avatar_url: string | null;
   roles?: string[];
   profile?: { timezone: string; language: string; phone: string | null } | null;
+  /** Has an authenticator app set up. */
+  mfa_enabled?: boolean;
+  /** Must have one (own choice, an admin's switch or the app-wide setting). */
+  mfa_required?: boolean;
 };
 
 // refresh_token is null for the web app: the server keeps it in an httpOnly cookie instead.
@@ -42,6 +49,18 @@ export type PendingLogin = {
   /** Epoch ms: "Send again" can be used. */
   resendAt: number;
 };
+
+/** Sign-in is paused on a step: confirm the email address (new account), or the authenticator code. */
+export type Gate =
+  | { kind: 'verify'; email: string; password: string | null; resendAt: number; mailSent: boolean }
+  | { kind: 'mfa'; token: string };
+
+type MfaRequired = { status: 'mfa_required'; mfa_token: string };
+type Registered = { status: 'verify_email'; email: string; retry_after: number; mail_sent: boolean };
+
+function isMfa(data: unknown): data is MfaRequired {
+  return !!data && typeof data === 'object' && (data as MfaRequired).status === 'mfa_required';
+}
 
 type Challenge = {
   status: 'confirm_email';
@@ -80,6 +99,15 @@ type AuthState = {
   error: string | null;
   /** Set while a new device waits for the sign-in to be confirmed from the email. */
   pending: PendingLogin | null;
+  /** Set while sign-in waits for the emailed address code or the authenticator code. */
+  gate: Gate | null;
+  /** The 6-digit code emailed at sign-up. Signs in when it is right. */
+  verifyEmailCode: (code: string) => Promise<void>;
+  /** A new address code. Returns seconds until another can be sent. */
+  resendVerifyEmail: () => Promise<number>;
+  /** The authenticator-app code. */
+  submitMfaCode: (code: string) => Promise<void>;
+  cancelGate: () => void;
   bootstrap: () => Promise<void>;
   /** On the website Google's button supplies the ID token; the phone apps fetch their own. */
   signInWithGoogle: (idToken?: string) => Promise<void>;
@@ -110,7 +138,8 @@ export const useAuth = create<AuthState>((set, get) => {
   async function accept(pair: TokenPair) {
     if (pair.refresh_token && !IS_WEB) await setToken(REFRESH_KEY, pair.refresh_token);
     if (pair.device_token && !IS_WEB) await setToken(DEVICE_KEY, pair.device_token);
-    set({ status: 'signedIn', user: pair.user, accessToken: pair.access_token, error: null, pending: null });
+    if (IS_WEB) await setToken(WEB_SESSION_KEY, '1');
+    set({ status: 'signedIn', user: pair.user, accessToken: pair.access_token, error: null, pending: null, gate: null });
   }
 
   /** The waiting sign-in can't finish (expired, stopped from the email, too many codes). */
@@ -128,6 +157,7 @@ export const useAuth = create<AuthState>((set, get) => {
 
   async function clear() {
     await deleteToken(REFRESH_KEY);
+    await deleteToken(WEB_SESSION_KEY);
     set({ status: 'signedOut', user: null, accessToken: null });
   }
 
@@ -137,6 +167,7 @@ export const useAuth = create<AuthState>((set, get) => {
       // Phone: the token from the Keychain / Keystore. Web: the browser sends the cookie.
       const stored = IS_WEB ? null : await getToken(REFRESH_KEY);
       if (!IS_WEB && !stored) return null;
+      if (IS_WEB && !(await getToken(WEB_SESSION_KEY))) return null; // never signed in here
       try {
         const { data } = await api.post<TokenPair>('/api/v1/auth/refresh', IS_WEB ? {} : { refresh_token: stored });
         await accept(data);
@@ -173,6 +204,7 @@ export const useAuth = create<AuthState>((set, get) => {
     retrying: false,
     error: null,
     pending: null,
+    gate: null,
 
     bootstrap: async () => {
       // Web builds before the cookie change kept the token in localStorage: remove it.
@@ -189,7 +221,7 @@ export const useAuth = create<AuthState>((set, get) => {
           // A refused sign-in (401) has already signed out (and removed the saved token), so
           // this was the server not answering: say so, rather than sign the person out. The
           // web's cookie can't be read here, but a 401 would have ended it the same way.
-          const kept = IS_WEB || !!(await getToken(REFRESH_KEY));
+          const kept = !!(await getToken(IS_WEB ? WEB_SESSION_KEY : REFRESH_KEY));
           set({ status: kept ? 'offline' : 'signedOut' });
         }
       } finally {
@@ -201,21 +233,40 @@ export const useAuth = create<AuthState>((set, get) => {
       run(async () => {
         const idToken = given ?? (await getGoogleIdToken());
         if (!idToken) return; // cancelled
-        const { data } = await api.post<TokenPair>('/api/v1/auth/google', {
+        const { data } = await api.post<TokenPair | MfaRequired>('/api/v1/auth/google', {
           id_token: idToken,
-          device_label: 'mobile',
+          device_label: deviceLabel(),
         });
+        if (isMfa(data)) {
+          set({ gate: { kind: 'mfa', token: data.mfa_token } });
+          return;
+        }
         await accept(data);
       }),
 
     signInWithPassword: (email, password) =>
       run(async () => {
-        const res = await api.post<TokenPair | Challenge>('/api/v1/auth/login', {
-          email: email.trim(),
-          password,
-          device_label: deviceLabel(),
-          device_token: await savedDeviceToken(),
-        });
+        let res;
+        try {
+          res = await api.post<TokenPair | Challenge | MfaRequired>('/api/v1/auth/login', {
+            email: email.trim(),
+            password,
+            device_label: deviceLabel(),
+            device_token: await savedDeviceToken(),
+          });
+        } catch (error) {
+          // Right password, address not confirmed yet: the code was just emailed.
+          const body = isAxiosError(error) ? (error.response?.data as { code?: string; retry_after?: number; mail_sent?: boolean } | undefined) : undefined;
+          if (isAxiosError(error) && error.response?.status === 403 && body?.code === 'email_not_verified') {
+            set({ gate: { kind: 'verify', email: email.trim(), password, resendAt: Date.now() + (body.retry_after ?? 60) * 1000, mailSent: body.mail_sent !== false } });
+            return;
+          }
+          throw error;
+        }
+        if (isMfa(res.data)) {
+          set({ gate: { kind: 'mfa', token: res.data.mfa_token } });
+          return;
+        }
         if (res.status === 202) {
           const c = res.data as Challenge;
           const now = Date.now();
@@ -282,14 +333,65 @@ export const useAuth = create<AuthState>((set, get) => {
 
     register: (name, email, password) =>
       run(async () => {
-        const { data } = await api.post<TokenPair>('/api/v1/auth/register', {
+        const { data } = await api.post<TokenPair | Registered>('/api/v1/auth/register', {
           display_name: name.trim(),
           email: email.trim(),
           password,
-          device_label: 'mobile',
+          device_label: deviceLabel(),
         });
-        await accept(data);
+        if ('status' in data && data.status === 'verify_email') {
+          // Not signed in yet: the address has to be confirmed with the emailed code first.
+          set({ gate: { kind: 'verify', email: data.email, password, resendAt: Date.now() + data.retry_after * 1000, mailSent: data.mail_sent } });
+          return;
+        }
+        await accept(data as TokenPair);
       }),
+
+    verifyEmailCode: (code) =>
+      run(async () => {
+        const g = get().gate;
+        if (g?.kind !== 'verify') return;
+        await api.post('/api/v1/auth/email/confirm', { email: g.email, code });
+        // Confirmed: sign in with the password just typed (or ask for it, if we don't have it).
+        set({ gate: null });
+        if (g.password) await get().signInWithPassword(g.email, g.password);
+        else set({ error: 'Your email is confirmed. Sign in to continue.' });
+      }),
+
+    resendVerifyEmail: async () => {
+      const g = get().gate;
+      if (g?.kind !== 'verify') return 0;
+      set({ error: null });
+      try {
+        const { data } = await api.post<{ retry_after: number }>('/api/v1/auth/email/new-code', { email: g.email });
+        set({ gate: { ...g, resendAt: Date.now() + data.retry_after * 1000, mailSent: true } });
+        return data.retry_after;
+      } catch (error) {
+        const retry = isAxiosError(error) && error.response?.status === 429
+          ? Number(error.response.headers?.['retry-after']) || 0 : 0;
+        if (retry) set({ gate: { ...g, resendAt: Date.now() + retry * 1000 } });
+        set({ error: errorMessage(error) });
+        return retry;
+      }
+    },
+
+    submitMfaCode: (code) =>
+      run(async () => {
+        const g = get().gate;
+        if (g?.kind !== 'mfa') return;
+        try {
+          const { data } = await api.post<TokenPair>('/api/v1/auth/login/mfa', {
+            mfa_token: g.token, code, device_label: deviceLabel(),
+          });
+          await accept(data);
+        } catch (error) {
+          // The sign-in itself ran out (5 minutes): back to the form.
+          if (isAxiosError(error) && error.response?.status === 401) set({ gate: null });
+          throw error;
+        }
+      }),
+
+    cancelGate: () => set({ gate: null, error: null }),
 
     clearError: () => set({ error: null }),
 

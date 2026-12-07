@@ -14,12 +14,12 @@ import { AdminTable, firstSort, type Sort } from '@/components/desktop/admin-tab
 import { PageTop, Pager, useServerPaged } from '@/components/pager';
 import { TextField } from '@/components/fields';
 import { Avatar } from '@/components/profile-menu';
-import { Card, Pill, Screen, text } from '@/components/ui';
+import { Card, Pill, Screen, Skeleton, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useDebounced } from '@/core/use-debounced';
 import { useAuth } from '@/core/auth-store';
 import {
-  isAdmin, useAdminRoles, useAdminUsers, useChangeRole, useChangeStatus, type AdminUser,
+  isAdmin, nextMfaOverride, useAdminRoles, useAdminUsers, useChangeMfa, useChangeRole, useChangeStatus, type AdminUser,
 } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
 import { colors, radius, shadow, type IconName } from '@/core/theme';
@@ -41,6 +41,10 @@ const FILTERS: { key: string | null; label: string }[] = [
   { key: null, label: 'All' }, { key: 'admin', label: 'Admins' }, { key: 'user', label: 'Members' },
 ];
 
+const MFA_FILTERS: { key: 'on' | 'off'; label: string }[] = [
+  { key: 'on', label: '2-step on' }, { key: 'off', label: 'No 2-step' },
+];
+
 const confirm = (title: string, message: string, onYes: () => void) => confirmAction(title, message, 'Yes', onYes);
 
 const when = (iso: string | null) =>
@@ -60,10 +64,12 @@ function Action({ label, danger, onPress, disabled }: { label: string; danger?: 
 function UserCard({ u, me }: { u: AdminUser; me: string | undefined }) {
   const role = useChangeRole();
   const status = useChangeStatus();
+  const mfa = useChangeMfa();
   const admin = u.roles.includes('admin');
   const self = u.id === me;
-  const busy = role.isPending || status.isPending;
-  const error = role.error ?? status.error;
+  const busy = role.isPending || status.isPending || mfa.isPending;
+  const error = role.error ?? status.error ?? mfa.error;
+  const nextMfa = nextMfaOverride(u.mfa_override);
   return (
     <Card style={styles.userCard}>
       <View style={styles.userTop}>
@@ -75,11 +81,22 @@ function UserCard({ u, me }: { u: AdminUser; me: string | undefined }) {
         <View style={{ alignItems: 'flex-end', gap: 4 }}>
           {admin ? <Pill label="Admin" color={colors.warn} bg={colors.warnSoft} /> : <Pill label="Member" />}
           {u.status !== 'active' && <Pill label="Disabled" color={colors.danger} bg={colors.dangerSoft} />}
+          {u.mfa_enabled ? <Pill label="2-step on" color={colors.accentDark} bg={colors.accentSoft} />
+            : u.mfa_required ? <Pill label="2-step required" color={colors.warn} bg={colors.warnSoft} />
+            : u.mfa_override === false ? <Pill label="2-step exempt" /> : null}
         </View>
       </View>
       <Text style={text.muted}>Joined {when(u.created_at)} · last sign-in {when(u.last_login_at)}</Text>
       {!self && (
         <View style={styles.actions}>
+          <Action label={nextMfa === true ? 'Require 2-step' : nextMfa === false ? 'Exempt from 2-step' : '2-step: use default'} disabled={busy}
+            onPress={() => mfa.mutate({ id: u.id, override: nextMfa })} />
+          {u.mfa_enabled && (
+            <Action label="Reset 2-step" danger disabled={busy}
+              onPress={() => confirm('Reset two-step sign-in?',
+                `${u.email} is signed out everywhere and must set up an authenticator again if it's required.`,
+                () => mfa.mutate({ id: u.id, override: u.mfa_override ?? null, reset: true }))} />
+          )}
           <Action label={admin ? 'Remove admin' : 'Make admin'} disabled={busy}
             onPress={() => confirm(admin ? 'Remove admin role?' : 'Make this user an admin?',
               `${u.email} ${admin ? 'will lose' : 'will get'} access to the admin area.`,
@@ -102,8 +119,9 @@ function UsersSection({ filter, setFilter }: { filter: string | null; setFilter:
   const [sort, setSort] = useState<Sort>({ key: 'created_at', asc: false });
   // Search once typing pauses, not on every letter.
   const search = useDebounced(q.trim());
-  const paging = useServerPaged(undefined, `${search}|${filter}|${sort.key}|${sort.asc}`);
-  const users = useAdminUsers(search, filter, { limit: paging.size, offset: paging.offset, sort });
+  const [mfa, setMfa] = useState<'on' | 'off' | null>(null);
+  const paging = useServerPaged(undefined, `${search}|${filter}|${mfa}|${sort.key}|${sort.asc}`);
+  const users = useAdminUsers(search, filter, { limit: paging.size, offset: paging.offset, sort }, mfa);
   const paged = paging.info(users.data?.total);
   return (
     <View style={{ gap: 14 }}>
@@ -118,10 +136,16 @@ function UsersSection({ filter, setFilter }: { filter: string | null; setFilter:
               <Text style={[styles.chipText, filter === f.key && { color: '#fff' }]}>{f.label}</Text>
             </Pressable>
           ))}
+          {MFA_FILTERS.map((f) => (
+            <Pressable key={f.label} accessibilityRole="button" accessibilityState={{ selected: mfa === f.key }}
+              onPress={() => setMfa(mfa === f.key ? null : f.key)} style={[styles.chip, mfa === f.key && styles.chipOn]}>
+              <Text style={[styles.chipText, mfa === f.key && { color: '#fff' }]}>{f.label}</Text>
+            </Pressable>
+          ))}
         </View>
       </View>
       <Text style={styles.count}>{users.data ? `${users.data.total} ${users.data.total === 1 ? 'person' : 'people'}` : ' '}</Text>
-      {users.isLoading ? <ActivityIndicator color={colors.accent} /> : users.isError ? (
+      {users.isLoading ? <Skeleton rows={6} height={56} /> : users.isError ? (
         <Text style={styles.error}>{errorMessage(users.error)}</Text>
       ) : wide ? (
         <AdminTable users={users.data?.users ?? []} me={user?.id} sort={sort} paged={paged}

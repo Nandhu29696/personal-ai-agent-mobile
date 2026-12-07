@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { ActivityRow, Box, EmptyState, HealthRow } from '@/components/admin/shared';
 import { Avatar } from '@/components/profile-menu';
 import { StatTile } from '@/components/stat-tile';
-import { Pill, text } from '@/components/ui';
+import { Pill, Skeleton, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useAdminAudit, useAdminOverview, useAdminUsers, type AdminOverview } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
@@ -69,7 +69,7 @@ function NewUsers({ onOpen }: { onOpen: () => void }) {
   const list = users.data?.users.slice(0, 5) ?? [];
   return (
     <Box title="Newest people" right={<Link label="All users" onPress={onOpen} />} style={wide ? styles.flex2 : undefined}>
-      {users.isLoading ? <ActivityIndicator color={colors.accent} /> : list.map((u, i) => (
+      {users.isLoading ? <Skeleton rows={4} height={44} /> : list.map((u, i) => (
         <View key={u.id} style={[styles.person, i < list.length - 1 && styles.divider]}>
           <Avatar user={{ ...u, avatar_url: null, email_verified: false }} size={36} />
           <View style={{ flex: 1, minWidth: 0 }}>

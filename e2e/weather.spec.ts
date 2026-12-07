@@ -106,16 +106,12 @@ async function emptyWeatherApi(page: Page): Promise<FakeApi> {
   });
 }
 
-test('a first visit sets weather up from the user’s location once they allow it', async ({ page, context }) => {
+test('a first visit finds the user’s town on arrival once the browser allows it', async ({ page, context }) => {
   await context.setGeolocation({ latitude: 53.80081234, longitude: -1.54912345 });
-  const api = await emptyWeatherApi(page);
-  await page.goto('/weather');
-  await expect(page.getByText('Weather for where you are')).toBeVisible();
-  // Nothing is read before the user asks.
-  expect(api.calls.some((c) => c.path.startsWith('/api/v1/weather/locate'))).toBe(false);
-
   await context.grantPermissions(['geolocation']);
-  await page.getByRole('button', { name: 'Use my location' }).click();
+  const api = await emptyWeatherApi(page);
+  // Nothing to tap: once the browser allows it, the town is found on arrival.
+  await page.goto('/weather');
   await expect(page.getByRole('button', { name: 'Home · Leeds' })).toBeVisible();
   await expect(page.getByText('31°').first()).toBeVisible();
 
@@ -143,9 +139,9 @@ test('if location is blocked, it says so and searching still works', async ({ pa
   });
   await emptyWeatherApi(page);
   await page.goto('/weather');
-  await page.getByRole('button', { name: 'Use my location' }).click();
+  // The attempt on arrival is refused, and the page says so.
   await expect(page.getByText(/Location is blocked for this site/)).toBeVisible();
-  await page.getByRole('button', { name: 'Search for a town instead' }).click();
+  await page.getByRole('button', { name: 'Search for your town' }).click();
   await expect(page.getByLabel('Search for a place')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use my current location' })).toBeVisible();
 });
