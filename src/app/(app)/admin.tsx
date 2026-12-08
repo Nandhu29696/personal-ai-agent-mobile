@@ -20,11 +20,12 @@ import { errorMessage } from '@/core/api';
 import { useDebounced } from '@/core/use-debounced';
 import { useAuth } from '@/core/auth-store';
 import {
-  isAdmin, nextMfaOverride, useAdminRoles, useAdminUsers, useChangeMfa, useChangeRole, useChangeStatus, type AdminUser,
+  isAdmin, nextMfaOverride, useAdminRoles, useAdminUsers, useBulkChange, useChangeMfa, useChangeRole, useChangeStatus, type AdminUser, type BulkChange,
 } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
 import { colors, radius, shadow, type IconName } from '@/core/theme';
 import { confirmAction } from '@/core/confirm';
+import { toast } from '@/core/toast';
 
 const SECTIONS: { key: Section; label: string; short: string; icon: IconName }[] = [
   { key: 'overview', label: 'Overview', short: 'Overview', icon: 'grid-outline' },
@@ -125,6 +126,25 @@ function UsersSection({ filter, setFilter }: { filter: string | null; setFilter:
   const paging = useServerPaged(undefined, `${search}|${filter}|${mfa}|${sort.key}|${sort.asc}`);
   const users = useAdminUsers(search, filter, { limit: paging.size, offset: paging.offset, sort }, mfa);
   const paged = paging.info(users.data?.total);
+
+  // Picked people for a bulk change. A new search, filter or page starts a new pick.
+  const [picked, setPicked] = useState<{ key: string; ids: Set<string> }>({ key: '', ids: new Set() });
+  const pickKey = `${search}|${filter}|${mfa}|${paging.offset}`;
+  const selected = picked.key === pickKey ? picked.ids : new Set<string>();
+  const setSelected = (ids: Set<string>) => setPicked({ key: pickKey, ids });
+  const bulk = useBulkChange();
+  const apply = (change: BulkChange, what: string) => {
+    const ids = [...selected];
+    if (!ids.length) return;
+    confirmAction(`${what} for ${ids.length} ${ids.length === 1 ? 'person' : 'people'}?`, 'Each change is recorded in the activity log.', 'Apply', () =>
+      bulk.mutate({ ids, change }, {
+        onSuccess: ({ done, failed }) => {
+          setSelected(new Set());
+          if (failed) toast.error(`${done} done, ${failed} couldn’t be changed`);
+          else toast.success(`${done} ${done === 1 ? 'person' : 'people'} updated`);
+        },
+      }));
+  };
   return (
     <View style={{ gap: 14 }}>
       <View style={[{ gap: 10 }, wide && { flexDirection: 'row', alignItems: 'center' }]}>
@@ -150,8 +170,31 @@ function UsersSection({ filter, setFilter }: { filter: string | null; setFilter:
       {users.isLoading ? <Skeleton rows={6} height={56} /> : users.isError ? (
         <Text style={styles.error}>{errorMessage(users.error)}</Text>
       ) : wide ? (
-        <AdminTable users={users.data?.users ?? []} me={user?.id} sort={sort} paged={paged}
-          onSort={(k) => setSort((cur) => firstSort(k, cur))} />
+        <>
+          {selected.size > 0 && (
+            <View style={styles.bulk} accessibilityRole="toolbar" accessibilityLabel="Change the selected people">
+              <Text style={styles.bulkText}>{selected.size} selected</Text>
+              {[
+                { label: 'Disable', change: { kind: 'status', status: 'disabled' } as BulkChange },
+                { label: 'Enable', change: { kind: 'status', status: 'active' } as BulkChange },
+                { label: 'Require 2-step', change: { kind: 'mfa', override: true } as BulkChange },
+                { label: 'Use app setting for 2-step', change: { kind: 'mfa', override: null } as BulkChange },
+              ].map((a) => (
+                <Pressable key={a.label} accessibilityRole="button" disabled={bulk.isPending}
+                  onPress={() => apply(a.change, a.label)} style={styles.bulkBtn}>
+                  <Text style={styles.bulkBtnText}>{a.label}</Text>
+                </Pressable>
+              ))}
+              <Pressable accessibilityRole="button" onPress={() => setSelected(new Set())} style={styles.bulkBtn}>
+                <Text style={styles.bulkBtnText}>Clear</Text>
+              </Pressable>
+            </View>
+          )}
+          <AdminTable users={users.data?.users ?? []} me={user?.id} sort={sort} paged={paged}
+            onSort={(k) => setSort((cur) => firstSort(k, cur))} selected={selected}
+            onToggle={(id) => { const n = new Set(selected); if (n.has(id)) n.delete(id); else n.add(id); setSelected(n); }}
+            onToggleAll={(ids) => setSelected(ids.every((id) => selected.has(id)) ? new Set() : new Set(ids))} />
+        </>
       ) : (
         <View style={{ gap: 10 }}>
           <PageTop paged={paged} />
@@ -301,6 +344,10 @@ const styles = StyleSheet.create({
   topTabOn: { backgroundColor: colors.fg },
   topTabText: { fontSize: 13, fontWeight: '600', color: colors.fg },
   count: { fontSize: 14, fontWeight: '600', color: colors.body },
+  bulk: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.md, backgroundColor: colors.accentSoft },
+  bulkText: { fontSize: 13, fontWeight: '600', color: colors.accentDark, marginRight: 4 },
+  bulkBtn: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  bulkBtnText: { fontSize: 12, fontWeight: '600', color: colors.fg },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },

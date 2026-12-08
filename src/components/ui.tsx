@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/backdrop';
 import { errorMessage } from '@/core/api';
 import { ProfileButton } from '@/components/profile-menu';
-import { Footer, useInTopNav } from '@/components/web-shell';
+import { Footer, useInTopNav } from '@/components/web-shell-shared';
 import { CONTENT_MAX, FORM_MAX, FULL_MAX, useResponsive } from '@/core/responsive';
 import { AGENTS, colors, radius, shadow, type AgentKey, type IconName } from '@/core/theme';
 

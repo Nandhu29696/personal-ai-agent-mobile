@@ -145,12 +145,12 @@ function ThreadPanel({ message, aiEnabled }: { message: EmailMessage; aiEnabled:
           <Text style={[styles.label, { color: PURPLE }]}>
             {summary.data.generated_by === 'llm' ? 'Thread summary' : 'Latest messages'}
           </Text>
-          {summary.data.summary.map((line) => <Text key={line} style={text.body}>•  {line}</Text>)}
+          {summary.data.summary.map((line, i) => <Text key={`${i}:${line}`} style={text.body}>•  {line}</Text>)}
           {!!summary.data.action_items.length && (
             <>
               <Text style={[styles.label, { color: PURPLE, marginTop: 4 }]}>To do</Text>
-              {summary.data.action_items.map((a) => (
-                <Text key={a.title} style={text.body}>☐  {a.title}{a.due_hint ? ` (${a.due_hint})` : ''}</Text>
+              {summary.data.action_items.map((a, i) => (
+                <Text key={`${i}:${a.title}`} style={text.body}>☐  {a.title}{a.due_hint ? ` (${a.due_hint})` : ''}</Text>
               ))}
             </>
           )}

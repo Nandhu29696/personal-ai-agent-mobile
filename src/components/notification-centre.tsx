@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import { useAuth } from '@/core/auth-store';
 import { getToken, setToken } from '@/core/token-storage';
-import { useAnnouncements, useApprovals, usePreferences, useReminders } from '@/core/queries';
+import { markAnnouncementSeen, useAnnouncements, useApprovals, usePreferences, useReminders } from '@/core/queries';
 import { toast } from '@/core/toast';
 
 /**
@@ -61,6 +61,7 @@ export function NotificationCentre() {
       for (const a of fresh) {
         const show = a.level === 'warning' ? toast.warning : toast.info;
         show(a.message, { title: a.title, ms: 12_000 });
+        void markAnnouncementSeen(a.id);
       }
       await setToken(key, JSON.stringify([...seen, ...fresh.map((a) => a.id)].slice(-50)));
     })();

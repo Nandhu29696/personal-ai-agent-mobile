@@ -32,7 +32,7 @@ function Formatted({ text, style }: { text: string; style: object }) {
   );
 }
 
-function Message({ item }: { item: ChatItem }) {
+function Message({ item, general, onRetry }: { item: ChatItem; general?: boolean; onRetry?: () => void }) {
   if (item.role === 'tool') return <ToolStep name={item.name} status={item.status} card={item.card} />;
   if (item.role === 'user') {
     return (
@@ -52,6 +52,16 @@ function Message({ item }: { item: ChatItem }) {
   return (
     <View style={[styles.bubble, styles.assistant, item.error && styles.errorBubble]} accessibilityLiveRegion="polite">
       <Formatted text={item.text} style={[styles.assistantText, item.error && { color: colors.danger }]} />
+      {item.stopped && <Text style={styles.subNote}>Stopped.</Text>}
+      {general && !item.error && !item.stopped && (
+        <Text style={styles.subNote}>General answer, not from your data or live sources.</Text>
+      )}
+      {(item.error || item.stopped) && onRetry && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={onRetry} hitSlop={8} style={styles.retry}>
+          <Ionicons name="refresh" size={14} color={colors.accentDark} />
+          <Text style={styles.retryText}>Try again</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -157,7 +167,19 @@ export function ChatView({ conversationId = null, onConversation, pending, onPen
         ) : chat.loading ? (
           <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />
         ) : chat.items.length ? (
-          chat.items.map((item) => <Message key={item.id} item={item} />)
+          chat.items.map((item, i) => {
+            // An answer that used no tool step since the last question came from the model's
+            // own knowledge: say so, so it isn't taken for the user's data or today's news.
+            let general = false;
+            if (item.role === 'assistant' && item.text.length > 60 && !chat.busy) {
+              general = true;
+              for (let j = i - 1; j >= 0 && chat.items[j].role !== 'user'; j--) {
+                if (chat.items[j].role === 'tool') general = false;
+              }
+            }
+            const lastAnswer = i === chat.items.length - 1;
+            return <Message key={item.id} item={item} general={general} onRetry={lastAnswer ? chat.retry : undefined} />;
+          })
         ) : (
           <View style={styles.welcome}>
             <Text style={styles.welcomeTitle}>{greeting()}{name ? `, ${name}` : ''}</Text>
@@ -215,6 +237,9 @@ const styles = StyleSheet.create({
   userText: { color: '#fff', fontSize: 14, lineHeight: 20 },
   assistant: { alignSelf: 'flex-start', backgroundColor: colors.bg, borderBottomLeftRadius: 6 },
   assistantText: { color: colors.fg, fontSize: 14, lineHeight: 20 },
+  subNote: { fontSize: 11, color: colors.muted, marginTop: 6 },
+  retry: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, alignSelf: 'flex-start', minHeight: 32 },
+  retryText: { fontSize: 12, fontWeight: '600', color: colors.accentDark },
   errorBubble: { backgroundColor: colors.dangerSoft },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   thinkingText: { fontSize: 12, color: colors.muted },

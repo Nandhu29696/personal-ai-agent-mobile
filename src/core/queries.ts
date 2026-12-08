@@ -1252,6 +1252,22 @@ export function useChangeMfa() {
   });
 }
 
+export type BulkChange = { kind: 'status'; status: 'active' | 'disabled' } | { kind: 'mfa'; override: boolean | null };
+
+/** The same change for several people at once. Each is sent on its own, so one failing (say, the last admin) doesn't stop the rest. */
+export function useBulkChange() {
+  const invalidate = useInvalidateAdmin();
+  return useMutation({
+    mutationFn: async ({ ids, change }: { ids: string[]; change: BulkChange }) => {
+      const results = await Promise.allSettled(ids.map((id) => (change.kind === 'status'
+        ? api.post(`/api/v1/admin/users/${id}/status`, { status: change.status })
+        : api.post(`/api/v1/admin/users/${id}/mfa`, { override: change.override, reset: false }))));
+      return { done: results.filter((r) => r.status === 'fulfilled').length, failed: results.filter((r) => r.status === 'rejected').length };
+    },
+    onSettled: invalidate,
+  });
+}
+
 // ---------- Admin: agents, services and usage ----------
 
 export type UsageTokens = {
@@ -1400,8 +1416,18 @@ export const useAnnouncements = (enabled = true) =>
     refetchInterval: 5 * 60_000,
   });
 
+export type AdminAnnouncement = Announcement & { seen_count: number; audience: number };
+export type AnnouncementReaders = { seen: { name: string; email: string; seen_at: string }[]; not_seen: number };
+
 export const useAdminAnnouncements = () =>
-  useQuery({ queryKey: ['admin', 'announcements'], queryFn: () => get<Announcement[]>('/api/v1/admin/announcements') });
+  useQuery({ queryKey: ['admin', 'announcements'], queryFn: () => get<AdminAnnouncement[]>('/api/v1/admin/announcements') });
+
+export const useAnnouncementReaders = (id: string, enabled: boolean) =>
+  useQuery({ queryKey: ['admin', 'announcements', id, 'readers'], enabled,
+    queryFn: () => get<AnnouncementReaders>(`/api/v1/admin/announcements/${id}/readers`) });
+
+/** Tell the server this person was shown the announcement (so admins can see who read it). Best effort. */
+export const markAnnouncementSeen = (id: string) => api.post(`/api/v1/announcements/${id}/seen`).catch(() => undefined);
 
 export function usePostAnnouncement() {
   const qc = useQueryClient();

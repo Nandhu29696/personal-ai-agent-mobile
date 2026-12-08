@@ -115,3 +115,32 @@ test('Settings lists Outlook as a Microsoft connection', async ({ page }) => {
   await expect(page.getByText('Microsoft account')).toBeVisible();
   await expect(page.getByRole('button', { name: /Connect Microsoft$/ })).toBeVisible();
 });
+
+test('a thread summary that repeats a line or a to-do still shows, with no duplicate-key error', async ({ page }) => {
+  const thread = 'dGhyZWFkLXJlcGVhdA';
+  const problems: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  page.on('pageerror', (e) => problems.push(e.message));
+  await fakeApi(page, {
+    'GET /api/v1/email/overview': () => ({
+      status: 'active', counts: COUNTS, last_sync_at: now(), last_error: null, ai_enabled: true, sync_interval_minutes: 5,
+      mailboxes: [{ service: 'gmail', name: 'Gmail', status: 'active', email: 'sam@example.test', last_sync_at: now(), last_error: null }],
+    }),
+    'GET /api/v1/integrations': () => [integration('calendar', 'not_connected'), integration('gmail', 'active'), integration('outlook', 'not_connected')],
+    'GET /api/v1/email/messages': () => [
+      { gmail_id: 'g1', thread_id: thread, source: 'gmail', from_name: 'Priya Shah', from_addr: 'priya@example.test',
+        subject: 'Repeats', snippet: 'Please send it', received_at: now(), category: 'needs_reply', is_unread: true },
+    ],
+    [`GET /api/v1/email/threads/${thread}/summary`]: () => ({
+      thread_id: thread, message_count: 2,
+      summary: ['Priya asks for the report.', 'Priya asks for the report.'],
+      action_items: [{ title: 'Send the report', due_hint: null }, { title: 'Send the report', due_hint: null }],
+      needs_reply: true, generated_by: 'llm',
+    }),
+  });
+  await page.goto('/email');
+  await page.getByText('Repeats').first().click();
+  await expect(page.getByText('•  Priya asks for the report.')).toHaveCount(2);
+  await expect(page.getByText('☐  Send the report')).toHaveCount(2);
+  expect(problems.filter((p) => /same key|unique "key"/i.test(p))).toEqual([]);
+});

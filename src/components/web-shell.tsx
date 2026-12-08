@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link, router, usePathname, type Href } from 'expo-router';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AssistantBar } from '@/components/assistant-bar';
@@ -8,14 +8,11 @@ import { Backdrop } from '@/components/backdrop';
 import { AssistantLauncher } from '@/components/chat/assistant-launcher';
 import { ChatPanel } from '@/components/chat/chat-panel';
 import { ProfileButton } from '@/components/profile-menu';
+import { TopNavContext } from '@/components/web-shell-shared';
 import { useAuth } from '@/core/auth-store';
 import { isAdmin } from '@/core/queries';
 import { MEDIUM_MIN, useResponsive } from '@/core/responsive';
 import { colors, radius, shadow } from '@/core/theme';
-
-/** True inside the web top bar layout: screens then skip their own avatar button. */
-export const TopNavContext = createContext(false);
-export const useInTopNav = () => useContext(TopNavContext);
 
 const LINKS: { label: string; href: Href; match: string }[] = [
   { label: 'Home', href: '/dashboard', match: '/dashboard' },
@@ -134,20 +131,6 @@ export function WebShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function Footer() {
-  return (
-    <View style={styles.footer} accessibilityRole="contentinfo">
-      <Text style={styles.footerText}>© {new Date().getFullYear()} Personal AI Agent</Text>
-      <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
-        <Link href="/privacy" style={styles.footerText}>Privacy</Link>
-        <Link href="/terms" style={styles.footerText}>Terms</Link>
-        <Link href="/contact" style={styles.footerText}>Contact</Link>
-        <Text style={[styles.footerText, { flexShrink: 1, minWidth: 220 }]}>Nothing is sent, booked or paid without your OK</Text>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   bar: { paddingTop: 12, paddingBottom: 4, zIndex: 10 },
   inner: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 32 },
@@ -167,6 +150,4 @@ const styles = StyleSheet.create({
   tab: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: radius.pill, fontSize: 14, fontWeight: '500', color: colors.body },
   tabSmall: { paddingHorizontal: 14, paddingVertical: 8, fontSize: 13 },
   tabActive: { backgroundColor: colors.surface, color: colors.fg, ...shadow.card },
-  footer: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
-  footerText: { fontSize: 12, color: colors.muted },
 });

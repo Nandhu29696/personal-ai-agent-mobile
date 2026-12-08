@@ -666,8 +666,8 @@ function Today({ profile }: { profile: HealthProfile }) {
               </View>
             </Card>
           )}
-          {t.refills.map((name) => (
-            <View key={name} style={styles.refill}>
+          {t.refills.map((name, i) => (
+            <View key={`${i}:${name}`} style={styles.refill}>
               <Ionicons name="alert-circle-outline" size={18} color={colors.warn} />
               <Text style={[text.body, { flex: 1, color: colors.warn }]}>{name} is running low. Time to refill.</Text>
             </View>

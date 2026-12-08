@@ -11,7 +11,7 @@ import { StatTile } from '@/components/stat-tile';
 import { PagedList } from '@/components/pager';
 import { Button, Card, Chip, go, IconButton, LoadError, Panel, Row, Screen, SectionTitle, Skeleton, text } from '@/components/ui';
 import { VerifyEmailBanner } from '@/components/verify-banner';
-import { useInTopNav } from '@/components/web-shell';
+import { useInTopNav } from '@/components/web-shell-shared';
 import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
 import {

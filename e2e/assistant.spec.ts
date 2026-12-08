@@ -267,3 +267,43 @@ test('closing the panel while it answers doesn’t cut the answer off', async ({
   await page.getByRole('button', { name: 'Open the assistant' }).click();
   await expect(panel.getByText('You have one task today: call Sam.')).toBeVisible();
 });
+
+test('a failed answer can be tried again', async ({ page }) => {
+  const api = await assistantApi(page);
+  let calls = 0;
+  api.routes['POST /api/v1/assistant/chat'] = () => (++calls === 1
+    ? failWith(500, 'Something went wrong.') : answer('c1', 'You have one task today: call Sam.', true));
+  await page.goto('/assistant');
+  await page.getByLabel('Message the assistant').fill('What’s due today?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Something went wrong.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('You have one task today: call Sam.')).toBeVisible();
+  await expect(page.getByText('Something went wrong.')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeHidden();
+  // The question shows once, not twice.
+  await expect(page.getByText('What’s due today?', { exact: true })).toHaveCount(1);
+  expect(chatBodies(api)).toHaveLength(2);
+});
+
+test('an answer from general knowledge says so; one from the user’s data does not', async ({ page }) => {
+  const api = await assistantApi(page);
+  const general = 'Cricket is a team sport played with a bat and a ball between two sides of eleven players.';
+  api.routes['POST /api/v1/assistant/chat'] = (body) => {
+    const { message } = body as { message: string };
+    return message.includes('cricket') ? answer('c1', general)
+      : answer('c1', 'You have one task today: call Sam, due at two this afternoon.', true);
+  };
+  await page.goto('/assistant');
+  await page.getByLabel('Message the assistant').fill('What is cricket?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText(general)).toBeVisible();
+  await expect(page.getByText('General answer, not from your data or live sources.')).toBeVisible();
+
+  await page.getByLabel('Message the assistant').fill('What’s due today?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('You have one task today: call Sam, due at two this afternoon.')).toBeVisible();
+  // Only the first answer carries the note.
+  await expect(page.getByText('General answer, not from your data or live sources.')).toHaveCount(1);
+});

@@ -33,6 +33,7 @@ export function WebTooltips() {
     const tip = document.createElement('div');
     tip.setAttribute('role', 'tooltip');
     tip.id = 'paa-tooltip';
+    tip.setAttribute('aria-hidden', 'true');  // nothing to announce until it has text
     Object.assign(tip.style, {
       position: 'fixed', zIndex: '2000', pointerEvents: 'none', opacity: '0', transition: 'opacity 120ms ease',
       background: '#15171c', color: '#fff', font: '500 12px/1.3 Inter, system-ui, sans-serif',
@@ -47,6 +48,7 @@ export function WebTooltips() {
     const hide = () => {
       clearTimeout(timer);
       tip.style.opacity = '0';
+      tip.setAttribute('aria-hidden', 'true');
       current?.removeAttribute('aria-describedby');
       current = null;
     };
@@ -60,6 +62,7 @@ export function WebTooltips() {
       tip.style.left = `${left}px`;
       tip.style.top = `${below ? r.bottom + 8 : r.top - t.height - 8}px`;
       tip.style.opacity = '1';
+      tip.removeAttribute('aria-hidden');
     };
     const start = (target: EventTarget | null) => {
       const found = labelFor(target as Element | null);

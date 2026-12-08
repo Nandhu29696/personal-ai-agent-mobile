@@ -12,7 +12,7 @@ import { colors } from '@/core/theme';
 /** Desktop web: users as a sortable, paged table. Phones use the cards in app/(app)/admin.tsx. */
 export const firstSort = (k: SortKey, cur: Sort): Sort => ({ key: k, asc: cur.key === k ? !cur.asc : k === 'name' });
 
-const TABLE_MIN = 880;
+const TABLE_MIN = 920;
 type SortKey = UserSort['key'];
 const METHOD: Record<string, string> = { password: 'Password', google: 'Google', dev: 'Dev' };
 const when = (iso: string | null) =>
@@ -38,7 +38,16 @@ function ActionIcon({ icon, label, onPress, disabled, tone, on }: {
   );
 }
 
-function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
+function Check({ on, label, onPress, disabled }: { on: boolean; label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: on, disabled: !!disabled }}
+      aria-checked={on} disabled={disabled} onPress={onPress} hitSlop={6} style={styles.colCheck}>
+      <Ionicons name={on ? 'checkbox' : 'square-outline'} size={20} color={disabled ? colors.line : on ? colors.accentDark : colors.muted} />
+    </Pressable>
+  );
+}
+
+function UserRow({ u, me, selected, onToggle }: { u: AdminUser; me: string | undefined; selected: boolean; onToggle: () => void }) {
   const role = useChangeRole();
   const status = useChangeStatus();
   const mfa = useChangeMfa();
@@ -50,7 +59,8 @@ function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
   const mfaLabel = nextMfa === true ? 'Require 2-step' : nextMfa === false ? 'Exempt from 2-step' : 'Use the app-wide 2-step setting';
   return (
     <View style={styles.rowWrap}>
-      <View style={styles.tr}>
+      <View style={[styles.tr, selected && { backgroundColor: colors.accentSoft }]}>
+        <Check on={selected} disabled={self} onPress={onToggle} label={`Select ${u.email}`} />
         <View style={[styles.colUser, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
           <Avatar user={{ ...u, avatar_url: null, email_verified: false }} size={34} />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -118,9 +128,12 @@ function Head({ label, k, style, sort, onSort }: { label: string; k?: SortKey; s
 }
 
 /** The users table. Sorting and paging happen on the server, so they cover every user. */
-export function AdminTable({ users, me, sort, onSort, paged }: {
+export function AdminTable({ users, me, sort, onSort, paged, selected, onToggle, onToggleAll }: {
   users: AdminUser[]; me: string | undefined; sort: Sort; onSort: (k: SortKey) => void; paged: PageInfo;
+  selected: ReadonlySet<string>; onToggle: (id: string) => void; onToggleAll: (ids: string[]) => void;
 }) {
+  const pickable = users.filter((u) => u.id !== me).map((u) => u.id);
+  const all = pickable.length > 0 && pickable.every((id) => selected.has(id));
   const [width, setWidth] = useState(0);
   return (
     <Card>
@@ -128,6 +141,7 @@ export function AdminTable({ users, me, sort, onSort, paged }: {
       <ScrollView horizontal showsHorizontalScrollIndicator onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={{ width: Math.max(TABLE_MIN, width) }}>
       <View style={[styles.tr, styles.thead]}>
+        <Check on={all} disabled={!pickable.length} onPress={() => onToggleAll(pickable)} label="Select everyone on this page" />
         <Head sort={sort} onSort={onSort} label="User" k="name" style={styles.colUser} />
         <Head sort={sort} onSort={onSort} label="Roles" style={styles.colRoles} />
         <Head sort={sort} onSort={onSort} label="Status" style={styles.colStatus} />
@@ -137,7 +151,7 @@ export function AdminTable({ users, me, sort, onSort, paged }: {
         <Head sort={sort} onSort={onSort} label="Last sign-in" k="last_login_at" style={styles.colDate} />
         <Head sort={sort} onSort={onSort} label="Actions" style={styles.colActions} />
       </View>
-      {users.length ? users.map((u) => <UserRow key={u.id} u={u} me={me} />) : (
+      {users.length ? users.map((u) => <UserRow key={u.id} u={u} me={me} selected={selected.has(u.id)} onToggle={() => onToggle(u.id)} />) : (
         <View style={{ padding: 28, alignItems: 'center' }}><Text style={text.muted}>No users match.</Text></View>
       )}
       </View>
@@ -155,6 +169,7 @@ const styles = StyleSheet.create({
   th: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   cell: { fontSize: 13, color: colors.body },
   cellRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  colCheck: { width: 24, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   colUser: { flex: 1, flexBasis: 0, minWidth: 150 },
   colRoles: { width: 128, flexShrink: 0 },
   colStatus: { width: 72, flexShrink: 0 },

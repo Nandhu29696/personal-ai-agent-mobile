@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -6,11 +7,39 @@ import { TextField } from '@/components/fields';
 import { Button, Pill, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { confirmAction } from '@/core/confirm';
-import { useAdminAnnouncements, useDeleteAnnouncement, usePostAnnouncement } from '@/core/queries';
+import { useAdminAnnouncements, useAnnouncementReaders, useDeleteAnnouncement, usePostAnnouncement, type AdminAnnouncement } from '@/core/queries';
 import { toast } from '@/core/toast';
 import { colors, radius } from '@/core/theme';
 
 const LENGTHS = [{ days: 1, label: '1 day' }, { days: 7, label: '1 week' }, { days: 30, label: '30 days' }];
+
+/** "Seen by 3 of 12", and a list of who when opened. */
+function Readers({ a }: { a: AdminAnnouncement }) {
+  const [open, setOpen] = useState(false);
+  const readers = useAnnouncementReaders(a.id, open);
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Seen by ${a.seen_count} of ${a.audience}. Who has seen ${a.title}`}
+        onPress={() => setOpen((v) => !v)} style={styles.seenBtn}>
+        <Text style={styles.seenText}>Seen by {a.seen_count} of {a.audience}</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.accentDark} />
+      </Pressable>
+      {open && (readers.isError ? <Text style={styles.error}>{errorMessage(readers.error)}</Text>
+        : !readers.data ? <Text style={text.muted}>Loading…</Text>
+        : (
+          <View style={{ gap: 4 }}>
+            {readers.data.seen.length ? readers.data.seen.map((r) => (
+              <Text key={r.email} style={text.body}>{r.name} <Text style={text.muted}>· {r.email} · {whenTime(r.seen_at)}</Text></Text>
+            )) : <Text style={text.muted}>Nobody has seen it yet.</Text>}
+            {readers.data.not_seen > 0 && (
+              <Text style={text.muted}>{readers.data.not_seen} active {readers.data.not_seen === 1 ? 'person has' : 'people have'} not seen it yet.</Text>
+            )}
+          </View>
+        ))}
+    </View>
+  );
+}
 
 /** Admin → Announcements: a message every signed-in person sees once, as a pop-up. */
 export function AnnouncementsSection() {
@@ -75,6 +104,7 @@ export function AnnouncementsSection() {
                 </View>
                 <Text style={text.body}>{a.message}</Text>
                 <Text style={text.muted}>Posted {whenTime(a.created_at)}{a.expires_at ? ` · until ${whenTime(a.expires_at)}` : ''}</Text>
+                <Readers a={a} />
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${a.title}`} disabled={remove.isPending}
                 onPress={() => confirmAction('Remove this announcement?', 'People who haven’t seen it yet won’t.', 'Remove', () => remove.mutate(a.id))}
@@ -96,5 +126,7 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   remove: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center' },
   removeText: { fontSize: 12, fontWeight: '600', color: colors.danger },
+  seenBtn: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  seenText: { fontSize: 12, fontWeight: '600', color: colors.accentDark },
   error: { color: colors.danger, fontSize: 13 },
 });

@@ -29,7 +29,7 @@ export type ChatEvent =
 
 export type ChatItem =
   | { id: string; role: 'user'; text: string }
-  | { id: string; role: 'assistant'; text: string; streaming?: boolean; error?: boolean }
+  | { id: string; role: 'assistant'; text: string; streaming?: boolean; error?: boolean; stopped?: boolean }
   | { id: string; role: 'tool'; name: string; status: 'running' | 'done' | 'error'; card?: ChatCard | null };
 
 export type Conversation = { id: string; title: string; updated_at: string };
@@ -229,7 +229,7 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
       }, ctrl.signal);
     } catch (e) {
       if (ctrl.signal.aborted) {
-        answer({});
+        answer({ stopped: true });
       } else if (e instanceof ChatError && e.status === 503) {
         try {
           answer({ text: await quickLook(message) });
@@ -255,7 +255,17 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
     }
   }, [busy, conversationId, qc, setConversation]);
 
-  return { conversationId, items, busy, loading, send, stop, open, startOver };
+  /** Ask the last question again, dropping the failed or stopped answer (and its tool steps). */
+  const retry = useCallback(() => {
+    if (busy) return;
+    const at = items.map((i) => i.role).lastIndexOf('user');
+    const last = items[at];
+    if (!last || last.role !== 'user') return;
+    setItems(items.slice(0, at));
+    void send(last.text);
+  }, [busy, items, send]);
+
+  return { conversationId, items, busy, loading, send, retry, stop, open, startOver };
 }
 
 // --- The website's chat panel ------------------------------------------------------------
