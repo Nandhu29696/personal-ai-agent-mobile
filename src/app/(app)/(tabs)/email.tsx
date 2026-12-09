@@ -241,7 +241,9 @@ function EmailDesktop() {
     <Screen title="Email" subtitle={inboxSubtitle(o)}
       right={<Chip label={sync.isPending || autoSyncing ? 'Checking…' : 'Check now'} icon="refresh" disabled={sync.isPending || autoSyncing} onPress={() => sync.mutate()} />}>
       <View style={[desk.layout, compact && desk.layoutCompact]}>
-        <View style={[desk.side, compact && desk.sideCompact]} accessibilityRole="tablist">
+        <View style={[desk.side, compact && desk.sideCompact]}>
+          <View accessibilityRole="tablist" accessibilityLabel="Mail folders"
+            style={compact ? { flexDirection: 'row', flexWrap: 'wrap', gap: 6 } : { gap: 4 }}>
           {NAV.map((n) => {
             const active = n.key === nav;
             const count = n.key === 'all' ? undefined : o?.counts[n.key];
@@ -255,6 +257,7 @@ function EmailDesktop() {
               </Pressable>
             );
           })}
+          </View>
           {o?.last_error && <Text style={[styles.error, { paddingHorizontal: 14 }]}>Last check failed: {o.last_error}</Text>}
           {!compact && <View style={{ paddingHorizontal: 14 }}><MailboxNotice overview={o} /></View>}
           {!compact && <InboxWindow overview={o} />}

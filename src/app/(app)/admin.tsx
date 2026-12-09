@@ -257,17 +257,19 @@ function RolesSection({ openUsers }: { openUsers: (role: string) => void }) {
 
 function SideNav({ section, onChange }: { section: Section; onChange: (s: Section) => void }) {
   return (
-    <View style={styles.side} accessibilityRole="tablist">
-      {SECTIONS.map((s) => {
-        const on = s.key === section;
-        return (
-          <Pressable key={s.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(s.key)}
-            style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.sideItem, on && styles.sideItemOn, hovered && !on && { backgroundColor: 'rgba(255,255,255,0.5)' }]}>
-            <Ionicons name={s.icon} size={19} color={on ? colors.accentDark : colors.body} />
-            <Text style={[styles.sideText, on && styles.sideTextOn]}>{s.label}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={styles.side}>
+      <View accessibilityRole="tablist" accessibilityLabel="Admin sections" style={{ gap: 4 }}>
+        {SECTIONS.map((s) => {
+          const on = s.key === section;
+          return (
+            <Pressable key={s.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(s.key)}
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.sideItem, on && styles.sideItemOn, hovered && !on && { backgroundColor: 'rgba(255,255,255,0.5)' }]}>
+              <Ionicons name={s.icon} size={19} color={on ? colors.accentDark : colors.body} />
+              <Text style={[styles.sideText, on && styles.sideTextOn]}>{s.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <Pressable accessibilityRole="link" onPress={() => router.push('/dashboard')} style={[styles.sideItem, { marginTop: 14 }]}>
         <Ionicons name="chevron-back" size={19} color={colors.body} />
         <Text style={styles.sideText}>Back to the app</Text>

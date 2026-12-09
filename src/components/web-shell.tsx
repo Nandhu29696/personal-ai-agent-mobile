@@ -91,10 +91,10 @@ function TopBar() {
       </View>
       <View style={[styles.inner, small && styles.innerSmall, { paddingTop: 4, zIndex: 1 }]}>
         {width >= 820 ? (
-          <View style={styles.tabs} accessibilityRole="tablist">{nav}</View>
+          <View style={styles.tabs} role="navigation" aria-label="Main">{nav}</View>
         ) : (
           <View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist"
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} role="navigation" aria-label="Main"
               scrollEventThrottle={32}
               onScroll={(ev) => {
                 const { contentOffset, contentSize, layoutMeasurement } = ev.nativeEvent;

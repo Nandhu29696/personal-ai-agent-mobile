@@ -262,7 +262,8 @@ export function TasksDesktop() {
       </View>
 
       <View style={styles.layout}>
-        <View style={[styles.side, narrow && styles.sideNarrow]} accessibilityRole="tablist">
+        <View style={[styles.side, narrow && styles.sideNarrow]}>
+          <View accessibilityRole="tablist" accessibilityLabel="Task views" style={{ gap: 4 }}>
           {VIEWS.map((v) => {
             const active = v.key === view;
             return (
@@ -278,6 +279,7 @@ export function TasksDesktop() {
               </Pressable>
             );
           })}
+          </View>
           <Pressable accessibilityRole="link" onPress={() => router.push('/calendar')}
             style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.sideItem, styles.sideLink, hovered && styles.sideHover]}>
             <Ionicons name="calendar-number-outline" size={18} color={colors.body} />
