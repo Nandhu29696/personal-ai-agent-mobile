@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { DocumentsPanel } from '@/components/documents-panel';
 import { Button, Card, Row, Screen, SectionTitle, go, text } from '@/components/ui';
 import { VerifyEmailBanner } from '@/components/verify-banner';
 import { errorMessage } from '@/core/api';
@@ -399,15 +400,14 @@ function AccountSection() {
 }
 
 export default function Settings() {
-  // Wide web windows get a section menu; phones and narrow windows keep this layout.
-  const { wide } = useResponsive();
-  return wide ? <SettingsDesktop /> : <SettingsMobile />;
+  return <SettingsSections />;
 }
 
 const SECTIONS: { key: string; label: string; icon: IconName }[] = [
   { key: 'profile', label: 'Profile', icon: 'person-circle-outline' },
   { key: 'connections', label: 'Connections', icon: 'link-outline' },
   { key: 'assistant', label: 'Assistant', icon: 'sparkles-outline' },
+  { key: 'documents', label: 'Personal documents', icon: 'document-text-outline' },
   { key: 'alerts', label: 'Alerts', icon: 'notifications-outline' },
   { key: 'security', label: 'Security', icon: 'lock-closed-outline' },
   { key: 'account', label: 'Account and privacy', icon: 'shield-checkmark-outline' },
@@ -426,7 +426,9 @@ function LinkRow({ icon, title, note, onPress, last }: { icon: IconName; title: 
   );
 }
 
-function SettingsDesktop() {
+/** One section at a time: a menu down the side on wide windows, a row of tabs on a phone. */
+function SettingsSections() {
+  const { wide } = useResponsive();
   const params = useLocalSearchParams<{ section?: string }>();
   const section = SECTIONS.some((x) => x.key === params.section) ? params.section! : 'profile';
   const { user, signOut } = useAuth();
@@ -457,6 +459,8 @@ function SettingsDesktop() {
         <LinkRow last icon="repeat-outline" title="Standing rules" note="Recurring reminders, weather and email watches" onPress={go('/rules')} />
       </Card>
     );
+  } else if (section === 'documents') {
+    body = <DocumentsPanel category="personal" title="IDs, contracts and other personal papers" limit={5} />;
   } else if (section === 'alerts') {
     body = (
       <Card>
@@ -481,82 +485,25 @@ function SettingsDesktop() {
   return (
     <Screen title="Settings">
       <VerifyEmailBanner />
-      <View style={styles.deskLayout}>
-        <View style={styles.deskSide} accessibilityRole="tablist">
+      <View style={[styles.deskLayout, !wide && { flexDirection: 'column', gap: 12, alignItems: 'stretch' }]}>
+        <ScrollView horizontal={!wide} showsHorizontalScrollIndicator={false} style={wide ? styles.deskSide : styles.tabStrip}
+          contentContainerStyle={wide ? { gap: 4 } : { gap: 8, paddingHorizontal: 18 }} accessibilityRole="tablist">
           {SECTIONS.map((x) => {
             const active = x.key === section;
             return (
               <Pressable key={x.key} accessibilityRole="tab" accessibilityState={{ selected: active }}
                 onPress={() => router.setParams({ section: x.key })}
-                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.deskItem, active && styles.deskActive, hovered && !active && styles.deskHover]}>
+                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [wide ? styles.deskItem : styles.tab, active && styles.deskActive, hovered && !active && styles.deskHover]}>
                 <Ionicons name={x.icon} size={19} color={active ? colors.accentDark : colors.body} />
                 <Text style={[styles.deskText, active && { color: colors.fg, fontWeight: '600' }]}>{x.label}</Text>
               </Pressable>
             );
           })}
-        </View>
-        <View style={styles.deskMain}>
-          <Text style={styles.deskTitle}>{SECTIONS.find((x) => x.key === section)?.label}</Text>
+        </ScrollView>
+        <View style={[styles.deskMain, !wide && { flex: 0, maxWidth: undefined, width: '100%' }]}>
+          {wide && <Text style={styles.deskTitle}>{SECTIONS.find((x) => x.key === section)?.label}</Text>}
           {body}
         </View>
-      </View>
-    </Screen>
-  );
-}
-
-function SettingsMobile() {
-  const { user, signOut } = useAuth();
-  const integrations = useIntegrations();
-
-  return (
-    <Screen width="form" back title="Settings">
-      <VerifyEmailBanner />
-      <Card>
-        <Row last>
-          <View style={styles.avatar}><Text style={styles.avatarText}>{(user?.display_name ?? user?.email ?? '?').charAt(0).toUpperCase()}</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={text.strong}>{user?.display_name ?? 'You'}</Text>
-            <Text style={text.muted}>{user?.email}</Text>
-          </View>
-        </Row>
-      </Card>
-
-      <SectionTitle>Connections</SectionTitle>
-      {integrations.isLoading ? (
-        <ActivityIndicator color={colors.accent} />
-      ) : integrations.isError ? (
-        <Text style={styles.error}>{errorMessage(integrations.error)}</Text>
-      ) : (
-        <ConnectionsList items={integrations.data ?? []} ownerEmail={user?.email ?? null} />
-      )}
-
-      <SectionTitle>Assistant</SectionTitle>
-      <Card>
-        <Row onPress={go('/brief')}>
-          <Ionicons name="sunny-outline" size={20} color={colors.fg} />
-          <Text style={[text.strong, { flex: 1 }]}>Morning brief</Text>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Row>
-        <Row last onPress={go('/rules')}>
-          <Ionicons name="repeat-outline" size={20} color={colors.fg} />
-          <Text style={[text.strong, { flex: 1 }]}>Standing rules</Text>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Row>
-      </Card>
-
-      <SectionTitle>Alerts</SectionTitle>
-      <Card>
-        <Row last onPress={go('/alerts')}>
-          <Ionicons name="notifications-outline" size={20} color={colors.fg} />
-          <Text style={[text.strong, { flex: 1 }]}>Channels and quiet hours</Text>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Row>
-      </Card>
-
-      <AccountSection />
-
-      <View style={{ flexDirection: 'row', marginTop: 8 }}>
-        <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={signOut} />
       </View>
     </Screen>
   );
@@ -601,7 +548,9 @@ const styles = StyleSheet.create({
   trustRemove: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center', backgroundColor: colors.lineSoft },
   trustRemoveText: { fontSize: 13, fontWeight: '600', color: colors.danger },
   deskLayout: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
-  deskSide: { width: 230, gap: 4 },
+  deskSide: { width: 230, flexGrow: 0 },
+  tabStrip: { flexGrow: 0, marginHorizontal: -18 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
   deskItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md },
   deskActive: { backgroundColor: colors.surface },
   deskHover: { backgroundColor: 'rgba(255,255,255,0.55)' },

@@ -307,3 +307,40 @@ test('an answer from general knowledge says so; one from the user’s data does 
   // Only the first answer carries the note.
   await expect(page.getByText('General answer, not from your data or live sources.')).toHaveCount(1);
 });
+
+test('a follow-up built on an earlier lookup is not called a general answer', async ({ page }) => {
+  const api = await assistantApi(page);
+  const followUp = 'Just the one, so nothing else is due today besides that call with Sam this afternoon.';
+  api.routes['POST /api/v1/assistant/chat'] = (body) => {
+    const { conversation_id } = body as { conversation_id: string | null };
+    return conversation_id ? answer(conversation_id, followUp) : answer('c1', 'You have one task today: call Sam, due at two.', true);
+  };
+  await page.goto('/assistant');
+  await page.getByLabel('Message the assistant').fill('What’s due today?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('You have one task today: call Sam, due at two.')).toBeVisible();
+  await page.getByLabel('Message the assistant').fill('Anything else?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText(followUp)).toBeVisible();
+  await expect(page.getByText('General answer, not from your data or live sources.')).toHaveCount(0);
+});
+
+test('pointing at the robot button makes it say hi', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'hover is a mouse thing');
+  await assistantApi(page);
+  await page.goto('/weather');
+  const button = page.getByRole('button', { name: 'Open the assistant' });
+  const hello = page.getByText('I’m your assistant. Ask me anything.');
+  const opacity = () => hello.evaluate((el) => Number(getComputedStyle(el.parentElement as Element).opacity));
+  await expect.poll(opacity).toBe(0);
+  await button.hover();
+  await expect.poll(opacity).toBe(1);
+  await page.screenshot({ path: testInfo.outputPath('robot-hello.png') });
+  await page.mouse.move(300, 300);
+  await expect.poll(opacity).toBe(0);
+  // Opening the chat hides the greeting for good.
+  await button.hover();
+  await button.click();
+  await page.mouse.move(300, 300);
+  await expect.poll(opacity).toBe(0);
+});

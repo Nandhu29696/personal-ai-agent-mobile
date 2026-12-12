@@ -38,6 +38,7 @@ import {
   SYNC_SOURCE,
   type SyncAvailability,
 } from '@/core/health-sync';
+import { DocumentsPanel } from '@/components/documents-panel';
 import { useResponsive } from '@/core/responsive';
 import { toast } from '@/core/toast';
 import { confirmAction } from '@/core/confirm';
@@ -635,21 +636,26 @@ function Today({ profile }: { profile: HealthProfile }) {
   const { wide } = useResponsive();
   const today = useHealthToday(true);
   const week = useHealthWeek(true);
+  const [tab, setTab] = useState<'today' | 'trends' | 'more'>('today');
   if (today.isLoading) return <ActivityIndicator color={colors.accent} />;
   if (!today.data) return <Text style={styles.error}>{errorMessage(today.error)}</Text>;
   const t = today.data;
   return (
-    <View style={{ gap: 20 }}>
+    <View style={{ gap: 16 }}>
       <Goals4 today={t} />
       <View style={styles.inline}>
         <Fit><Button label="Weekly report" icon="document-text-outline" variant="secondary" onPress={() => router.push('/health/report')} /></Fit>
         <Fit><Button label="Workout plan" icon="barbell-outline" variant="secondary" onPress={() => router.push('/health/workout')} /></Fit>
         <Fit><Button label="Health records" icon="folder-open-outline" variant="secondary" onPress={() => router.push('/health/records')} /></Fit>
       </View>
-      <PlainWords aiOn={profile.ai_tips} />
-      <QuickLog />
-      <View style={[styles.columns, !wide && { flexDirection: 'column' }]}>
-        <View style={styles.column}>
+      <Segmented label="Health sections" value={tab} onChange={setTab}
+        items={[{ key: 'today', label: 'Today' }, { key: 'trends', label: 'Trends' }, { key: 'more', label: 'Documents and settings' }]} />
+      {tab === 'today' && (
+        <>
+          <PlainWords aiOn={profile.ai_tips} />
+          <QuickLog />
+          <View style={[styles.columns, !wide && { flexDirection: 'column' }]}>
+            <View style={styles.column}>
           <View style={styles.sectionHead}>
             <SectionTitle>Medicines today</SectionTitle>
             <Pressable accessibilityRole="link" onPress={() => router.push('/health/medicines')}>
@@ -689,36 +695,8 @@ function Today({ profile }: { profile: HealthProfile }) {
               );
             })}
           </Card>
-        </View>
-
-        <View style={styles.column}>
-          <VitalsCard vitals={t.vitals} />
-          {week.data && <SleepChart days={week.data} goal={t.goals.sleep_goal_min} />}
-
-          <View style={styles.sectionHead}>
-            <SectionTitle>Suggestions</SectionTitle>
-            <Pill label="Not medical advice" color={colors.body} bg={colors.chip} />
-          </View>
-          <Card>
-            {t.tips.length ? t.tips.map((tip, i) => {
-              const look = TIP_ICON[tip.key] ?? (tip.source === 'ai' ? TIP_ICON.ai : TIP_ICON.water);
-              return (
-                <Row key={tip.key} last={i === t.tips.length - 1}>
-                  <View style={[styles.tileIcon, { backgroundColor: look.bg }]}>
-                    <Ionicons name={look.icon} size={17} color={look.color} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={text.strong}>{tip.title}</Text>
-                    <Text style={text.muted}>{tip.why}</Text>
-                  </View>
-                  {tip.source === 'ai' && <Pill label="AI" color={VIOLET} bg="#ebe4f5" />}
-                </Row>
-              );
-            }) : (
-              <Row last><Text style={text.body}>You’re on track today. Nothing to suggest.</Text></Row>
-            )}
-          </Card>
-
+            </View>
+            <View style={styles.column}>
           <View style={styles.sectionHead}>
             <SectionTitle>Coming up</SectionTitle>
             <Pressable accessibilityRole="link" onPress={() => router.push('/health/medicines')}>
@@ -747,10 +725,57 @@ function Today({ profile }: { profile: HealthProfile }) {
             )}
           </Card>
 
-          <DevicesCard profile={profile} sync={Platform.OS !== 'web' ? <PhoneSync profile={profile} /> : undefined} />
-          <Settings profile={profile} />
+            </View>
+          </View>
+        </>
+      )}
+      {tab === 'trends' && (
+        <View style={[styles.columns, !wide && { flexDirection: 'column' }]}>
+          <View style={styles.column}>
+          <VitalsCard vitals={t.vitals} />
+          {week.data && <SleepChart days={week.data} goal={t.goals.sleep_goal_min} />}
+
+          </View>
+          <View style={styles.column}>
+          <View style={styles.sectionHead}>
+            <SectionTitle>Suggestions</SectionTitle>
+            <Pill label="Not medical advice" color={colors.body} bg={colors.chip} />
+          </View>
+          <Card>
+            {t.tips.length ? t.tips.map((tip, i) => {
+              const look = TIP_ICON[tip.key] ?? (tip.source === 'ai' ? TIP_ICON.ai : TIP_ICON.water);
+              return (
+                <Row key={tip.key} last={i === t.tips.length - 1}>
+                  <View style={[styles.tileIcon, { backgroundColor: look.bg }]}>
+                    <Ionicons name={look.icon} size={17} color={look.color} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={text.strong}>{tip.title}</Text>
+                    <Text style={text.muted}>{tip.why}</Text>
+                  </View>
+                  {tip.source === 'ai' && <Pill label="AI" color={VIOLET} bg="#ebe4f5" />}
+                </Row>
+              );
+            }) : (
+              <Row last><Text style={text.body}>You’re on track today. Nothing to suggest.</Text></Row>
+            )}
+          </Card>
+
+          </View>
         </View>
-      </View>
+      )}
+      {tab === 'more' && (
+        <View style={[styles.columns, !wide && { flexDirection: 'column' }]}>
+          <View style={styles.column}>
+          <DocumentsPanel category="health" title="Medical documents" />
+
+          </View>
+          <View style={styles.column}>
+          <DevicesCard profile={profile} sync={Platform.OS !== 'web' ? <PhoneSync profile={profile} /> : undefined} />
+            <Settings profile={profile} />
+          </View>
+        </View>
+      )}
     </View>
   );
 }

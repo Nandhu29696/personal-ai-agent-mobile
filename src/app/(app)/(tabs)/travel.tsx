@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { DocumentsPanel } from '@/components/documents-panel';
 import { PagedList } from '@/components/pager';
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
@@ -122,6 +123,7 @@ export default function Travel() {
       <Card>{ideas.data.slice(0, 4).map((s, i, arr) => <Idea key={s.name} s={s} last={i === arr.length - 1} />)}</Card>
     </>
   );
+  const documents = <DocumentsPanel category="travel" title="Travel documents" />;
   const pastTrips = past.length > 0 && (
     <>
       <SectionTitle>Past trips</SectionTitle>
@@ -144,10 +146,11 @@ export default function Travel() {
         <View style={[styles.primary, wide && styles.primaryWide]}>
           {tripOverview}
           {upcomingTrips}
+          {!wide && documents}
           {!wide && ideasPanel}
           {!wide && pastTrips}
         </View>
-        {wide && <View style={styles.aside}>{ideasPanel}{pastTrips}</View>}
+        {wide && <View style={styles.aside}>{documents}{ideasPanel}{pastTrips}</View>}
       </View>
 
       <Text style={[text.muted, { textAlign: 'center' }]}>

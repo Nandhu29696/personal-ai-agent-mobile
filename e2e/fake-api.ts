@@ -69,6 +69,8 @@ export async function fakeApi(page: Page, routes: Record<string, Handler>): Prom
       // Asked for on every signed-in page by the notification pop-ups: nothing to announce.
       'GET /api/v1/announcements': () => [],
       'GET /api/v1/approvals': () => [],
+      'GET /api/v1/documents': () => [],
+      'GET /api/v1/documents/settings': () => ({ health: false, travel: true, personal: false, other: true }),
       'GET /api/v1/reminders': () => [],
       'GET /api/v1/notifications/preferences': () => ({
         whatsapp_available: false, whatsapp_number: null, whatsapp_verified: false, push_enabled: false,

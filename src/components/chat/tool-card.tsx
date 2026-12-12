@@ -12,11 +12,11 @@ const WORKING: Record<string, string> = {
   get_reminders: 'Checking your reminders', get_weather: 'Checking the weather', get_email: 'Looking at your email',
   get_news: 'Reading the news', get_trips: 'Checking your trips', get_health_today: 'Checking today’s health log',
   get_pending_approvals: 'Checking what needs your OK', log_health: 'Logging it',
-  add_task: 'Adding the task', complete_task: 'Marking it done',
+  add_task: 'Adding the task', complete_task: 'Marking it done', search_documents: 'Searching your documents',
 };
 
 // Which agent each card belongs to (its colour and icon) and where tapping it goes.
-const KINDS: Record<string, { agent: AgentKey; title: string; href: Href }> = {
+const KINDS: Record<string, { agent: AgentKey; title: string; href: Href; icon?: keyof typeof Ionicons.glyphMap }> = {
   tasks: { agent: 'task', title: 'Tasks', href: '/tasks' },
   agenda: { agent: 'task', title: 'Your day', href: '/calendar' },
   reminders: { agent: 'task', title: 'Reminders', href: '/tasks' },
@@ -27,6 +27,7 @@ const KINDS: Record<string, { agent: AgentKey; title: string; href: Href }> = {
   health: { agent: 'health', title: 'Today’s health', href: '/health' },
   brief: { agent: 'notification', title: 'Your brief', href: '/brief' },
   approvals: { agent: 'notification', title: 'Waiting for your OK', href: '/approvals' },
+  documents: { agent: 'notification', title: 'Documents', href: '/documents', icon: 'document-text-outline' },
 };
 
 type Line = { text: string; sub?: string | null; url?: string | null };
@@ -64,6 +65,8 @@ function lines(card: ChatCard): { lines: Line[]; more?: number; empty: string } 
       ], empty: '' };
     case 'brief':
       return { lines: [{ text: str(card.headline) }], empty: '' };
+    case 'documents':
+      return { lines: list(card.items).map((d) => ({ text: str(d.title), sub: d.page ? `page ${str(d.page)}` : null })), empty: '' };
     case 'approvals':
       return { lines: list(card.items).map((a) => ({ text: str(a.summary) })), empty: 'Nothing is waiting.' };
     default:
@@ -89,14 +92,14 @@ export function ToolCard({ card }: { card: ChatCard }) {
   const agent = AGENTS[kind.agent];
   const { lines: rows, more, empty } = lines(card);
   // A change says what happened ("Task added", "Logged"); a look-up names what it shows.
-  const title = typeof card.title === 'string' ? card.title : kind.title;
+  const title = typeof card.title === 'string' ? card.title : card.kind === 'documents' ? 'From your documents' : kind.title;
   const changed = typeof card.title === 'string';
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={`Open ${kind.title}`} onPress={() => router.push(kind.href)}
       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.card, hovered && { borderColor: agent.color }]}>
       <View style={styles.head}>
         <View style={[styles.icon, { backgroundColor: agent.soft }]}>
-          <Ionicons name={changed ? 'checkmark' : agent.icon} size={14} color={agent.color} />
+          <Ionicons name={changed ? 'checkmark' : (kind.icon ?? agent.icon)} size={14} color={agent.color} />
         </View>
         <Text style={styles.title}>{title}</Text>
         <Ionicons name="chevron-forward" size={14} color={colors.muted} style={{ marginLeft: 'auto' }} />

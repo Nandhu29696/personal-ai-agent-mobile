@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { AI_TIMEOUT_MS, api } from './api';
+import type { PickedFile } from './pick-file';
 import { API_BASE_URL } from './config';
 import { savedDeviceToken, useAuth, type User } from './auth-store';
 
@@ -1446,4 +1447,68 @@ export function useDeleteAnnouncement() {
     mutationFn: (id: string) => api.delete(`/api/v1/admin/announcements/${id}`),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['admin', 'announcements'] }); void qc.invalidateQueries({ queryKey: ['announcements'] }); },
   });
+}
+
+// ---------- Documents ----------
+
+export type DocCategory = 'health' | 'travel' | 'personal' | 'other';
+export type UserDocument = {
+  id: string; title: string; filename: string; category: DocCategory; mime: string; size_bytes: number;
+  status: 'processing' | 'ready' | 'failed'; error: string | null; pages: number | null; created_at: string;
+};
+/** Which kinds of document the assistant may read in the chat. */
+export type DocumentSettings = Record<DocCategory, boolean>;
+
+export const useDocuments = () => useQuery({ queryKey: ['documents'], queryFn: () => get<UserDocument[]>('/api/v1/documents') });
+
+export function useUploadDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Document added' },
+    mutationFn: async ({ file, category, title }: { file: PickedFile; category: DocCategory; title: string }) => {
+      const form = new FormData();
+      form.append('category', category);
+      if (title.trim()) form.append('title', title.trim());
+      if (Platform.OS === 'web' && file.file) form.append('file', file.file, file.name);
+      else form.append('file', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+      // On the web the browser sets the multipart boundary itself.
+      return api.post<UserDocument>('/api/v1/documents', form, {
+        timeout: AI_TIMEOUT_MS,
+        ...(Platform.OS === 'web' ? {} : { headers: { 'Content-Type': 'multipart/form-data' } }),
+      }).then((r) => r.data);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['documents'] }),
+  });
+}
+
+export function useDeleteDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Document deleted' },
+    mutationFn: (id: string) => api.delete(`/api/v1/documents/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['documents'] }),
+  });
+}
+
+export const useDocumentSettings = () =>
+  useQuery({ queryKey: ['documents', 'settings'], queryFn: () => get<DocumentSettings>('/api/v1/documents/settings') });
+
+export function useSaveDocumentSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Saved' },
+    mutationFn: (body: DocumentSettings) => api.put<DocumentSettings>('/api/v1/documents/settings', body).then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['documents', 'settings'], data),
+  });
+}
+
+/** Website only: fetches the file with the sign-in and saves it. */
+export async function downloadDocument(doc: UserDocument) {
+  const res = await api.get<Blob>(`/api/v1/documents/${doc.id}/file`, { responseType: 'blob' });
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = doc.filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

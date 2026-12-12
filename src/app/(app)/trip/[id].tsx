@@ -239,6 +239,8 @@ function Bookings({ trip }: { trip: TripDetail }) {
           </View>
         );
       })}
+      <Button label="Add a booking document" icon="cloud-upload-outline" variant="secondary"
+        onPress={() => router.push('/documents?category=travel&add=1')} />
       {update.isError && <Text style={styles.error}>{errorMessage(update.error)}</Text>}
       <Text style={text.muted}>
         Links open a search with your dates. Personal AI Agent never books or pays.

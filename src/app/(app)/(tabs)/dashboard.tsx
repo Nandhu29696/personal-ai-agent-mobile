@@ -2,9 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import { router, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { AgentGrid } from '@/components/agent-grid';
 import { AssistantBar } from '@/components/assistant-bar';
 import { ProfileButton } from '@/components/profile-menu';
 import { StatTile } from '@/components/stat-tile';
@@ -400,11 +399,6 @@ export default function Dashboard() {
         </>
       )}
 
-      <View style={styles.sectionRow}>
-        <SectionTitle>Your agents</SectionTitle>
-        <Chip label="All agents" icon="grid-outline" onPress={go('/agents')} />
-      </View>
-      <AgentGrid />
     </Screen>
   );
 }
@@ -416,7 +410,6 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   admin: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, flexWrap: 'wrap' },
   adminIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.warnSoft, alignItems: 'center', justifyContent: 'center' },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   date: { fontSize: 14, color: colors.muted },
   greeting: { fontSize: 30, fontWeight: '400', color: colors.fg, letterSpacing: -1, lineHeight: 36 },
   greetingWide: { fontSize: 43, lineHeight: 51, letterSpacing: -1.6 },

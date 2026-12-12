@@ -91,6 +91,7 @@ test('medical info is added and shown back', async ({ page }) => {
 test('health alerts stay private unless details are switched on', async ({ page }) => {
   const api = await fakeApi(page, { ...health, 'PUT /api/v1/health/profile': (b) => ({ ...GOALS, ...(b as object) }) });
   await page.goto('/health');
+  await page.getByRole('tab', { name: 'Documents and settings' }).click();
   await page.getByText('Goals and privacy').click();
   const details = page.getByRole('switch', { name: 'Show details in alerts' });
   await expect(details).not.toBeChecked();
@@ -147,5 +148,6 @@ test('how many days of mail to keep is a choice on the Email page', async ({ pag
   await expect(page.getByRole('radio', { name: '14 days' })).toBeChecked();
   await page.getByRole('radio', { name: '30 days' }).click();
   await expect(page.getByRole('radio', { name: '30 days' })).toBeChecked();
-  expect(api.calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ sync_days: 30 }]);
+  // The choice shows at once; the save follows, so wait for it instead of reading the log now.
+  await expect.poll(() => api.calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ sync_days: 30 }]);
 });

@@ -32,6 +32,9 @@ function Formatted({ text, style }: { text: string; style: object }) {
   );
 }
 
+/** How many of the latest questions a follow-up answer may still be built on. */
+const RECENT_QUESTIONS = 3;
+
 function Message({ item, general, onRetry }: { item: ChatItem; general?: boolean; onRetry?: () => void }) {
   if (item.role === 'tool') return <ToolStep name={item.name} status={item.status} card={item.card} />;
   if (item.role === 'user') {
@@ -168,12 +171,16 @@ export function ChatView({ conversationId = null, onConversation, pending, onPen
           <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />
         ) : chat.items.length ? (
           chat.items.map((item, i) => {
-            // An answer that used no tool step since the last question came from the model's
-            // own knowledge: say so, so it isn't taken for the user's data or today's news.
+            // An answer with no tool step behind it came from the model's own knowledge: say so,
+            // so it isn't taken for the user's data or today's news. A follow-up ("how many?")
+            // can lean on the lookup from a recent question, so tool steps in the last few
+            // questions count too.
             let general = false;
             if (item.role === 'assistant' && item.text.length > 60 && !chat.busy) {
               general = true;
-              for (let j = i - 1; j >= 0 && chat.items[j].role !== 'user'; j--) {
+              let questions = 0;
+              for (let j = i - 1; j >= 0 && questions < RECENT_QUESTIONS; j--) {
+                if (chat.items[j].role === 'user') questions++;
                 if (chat.items[j].role === 'tool') general = false;
               }
             }

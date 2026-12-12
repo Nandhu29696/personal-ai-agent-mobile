@@ -343,6 +343,7 @@ test('turning off the Health agent asks first', async ({ page }) => {
   const api = await fakeApi(page, { ...healthRoutes, 'PUT /api/v1/health/profile': (b) => ({ ...HEALTH_GOALS, ...(b as object) }),
     'PATCH /api/v1/health/profile': (b) => ({ ...HEALTH_GOALS, ...(b as object) }) });
   await page.goto('/health');
+  await page.getByRole('tab', { name: 'Documents and settings' }).click();
   await page.getByText('Goals and privacy').click();
   const changes = () => api.calls.filter((c) => c.path === '/api/v1/health/profile' && c.method !== 'GET');
   page.once('dialog', (d) => d.dismiss());
