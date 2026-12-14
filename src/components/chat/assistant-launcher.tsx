@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { VoiceAssistant } from '@/components/chat/voice-assistant';
 import { useChatPanel } from '@/core/chat';
 import { colors } from '@/core/theme';
 
@@ -53,6 +54,9 @@ export function AssistantLauncher() {
   };
   const tilt = wave.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] });
   return (
+    <>
+    {/* Talking sits just above typing; the open chat panel covers that spot. */}
+    {!(open && web) && <VoiceAssistant style={[{ bottom: bottom + 70 }, web && styles.fixed]} />}
     <View pointerEvents="box-none" style={[styles.wrap, { bottom }, web && styles.fixed]}>
       {/* Decorative: the button's own label already says what it does. */}
       <Animated.View aria-hidden pointerEvents="none" style={[styles.bubble, {
@@ -75,6 +79,7 @@ export function AssistantLauncher() {
         {!open && <View style={styles.online} />}
       </Pressable>
     </View>
+    </>
   );
 }
 

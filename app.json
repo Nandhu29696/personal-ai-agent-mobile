@@ -44,6 +44,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "./plugins/with-short-cxx-path",
       "expo-web-browser",
       "@react-native-google-signin/google-signin",
       "expo-font",
@@ -72,10 +73,18 @@
         "expo-build-properties",
         {
           "android": {
-            "compileSdkVersion": 36,
+            "compileSdkVersion": 37,
             "targetSdkVersion": 36,
             "minSdkVersion": 26
           }
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Personal AI Agent uses the microphone only while you talk to the assistant.",
+          "speechRecognitionPermission": "Personal AI Agent turns what you say into text to answer you.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
         }
       ]
     ],

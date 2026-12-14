@@ -1,0 +1,15 @@
+{
+  "name": "voice-agent",
+  "version": "1.0.0",
+  "description": "A reusable voice agent for Expo apps: listen, ask your backend, speak the answer.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "private": true,
+  "peerDependencies": {
+    "@expo/vector-icons": "*",
+    "expo-speech": "*",
+    "expo-speech-recognition": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}
