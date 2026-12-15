@@ -35,6 +35,7 @@ export function useVoiceAgent({ onAsk, language = 'en-US', speak = true, handsFr
   const [transcript, setTranscript] = useState('');
   const [reply, setReply] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [supported] = useState(available);
 
   // Each new turn (and each cancel) moves the number on, so late answers are dropped.
@@ -68,6 +69,7 @@ export function useVoiceAgent({ onAsk, language = 'en-US', speak = true, handsFr
     setTranscript('');
     setReply('');
     setError(null);
+    setNotice(null);
     if (!supported) {
       setError(text.unsupported);
       return;
@@ -95,6 +97,7 @@ export function useVoiceAgent({ onAsk, language = 'en-US', speak = true, handsFr
     setState('thinking');
     try {
       const answer = await onAsk(question, {
+        language,
         signal: controller.signal,
         onPartial: (soFar) => { if (mine === turn.current) setReply(soFar); },
       });
@@ -111,6 +114,14 @@ export function useVoiceAgent({ onAsk, language = 'en-US', speak = true, handsFr
         setState('idle');
         if (handsFree) restart.current();
       };
+      // Say so if the device has no voice for this language. Not awaited: some browsers list
+      // their voices late or never.
+      void Speech.getAvailableVoicesAsync().then((voices) => {
+        const base = (tag: string) => tag.split(/[-_]/)[0].toLowerCase();
+        if (mine === turn.current && voices.length && !voices.some((v) => base(v.language) === base(language))) {
+          setNotice(text.noVoice);
+        }
+      }).catch(() => {});
       // Speech engines refuse very long strings.
       Speech.speak(aloud.slice(0, Speech.maxSpeechInputLength), { language, onDone: finished, onError: finished });
     } catch (e) {
@@ -118,7 +129,7 @@ export function useVoiceAgent({ onAsk, language = 'en-US', speak = true, handsFr
       setState('idle');
       setError(e instanceof Error && e.message ? e.message : text.failed);
     }
-  }, [onAsk, speak, handsFree, language, text.failed]);
+  }, [onAsk, speak, handsFree, language, text.failed, text.noVoice]);
 
   useSpeechRecognitionEvent('result', (event) => {
     if (!listening.current) return;
@@ -133,6 +144,7 @@ export function useVoiceAgent({ onAsk, language = 'en-US', speak = true, handsFr
     if (event.error === 'aborted') return;
     setError(event.error === 'no-speech' || event.error === 'speech-timeout' ? text.noSpeech
       : event.error === 'not-allowed' ? text.denied
+        : event.error === 'language-not-supported' ? text.noLanguage
         : event.message || text.failed);
   });
 
@@ -155,5 +167,5 @@ export function useVoiceAgent({ onAsk, language = 'en-US', speak = true, handsFr
   // Never leave the microphone or the voice running once the component is gone.
   useEffect(() => halt, [halt]);
 
-  return { state, transcript, reply, error, supported, start, finish, cancel };
+  return { state, transcript, reply, error, notice, supported, start, finish, cancel };
 }

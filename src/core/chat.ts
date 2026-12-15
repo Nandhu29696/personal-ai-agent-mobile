@@ -60,8 +60,8 @@ async function post(body: object, signal: AbortSignal, token: string | null) {
 
 /** Send one message and call onEvent for each event as it arrives. Throws ChatError. */
 export async function streamChat(message: string, conversationId: string | null,
-  onEvent: (e: ChatEvent) => void, signal: AbortSignal): Promise<void> {
-  const body = { message, conversation_id: conversationId };
+  onEvent: (e: ChatEvent) => void, signal: AbortSignal, language?: string): Promise<void> {
+  const body = { message, conversation_id: conversationId, ...(language ? { language } : {}) };
   let res = await post(body, signal, accessToken());
   if (res.status === 401) res = await post(body, signal, await refreshAccessToken());
   if (!res.ok || !res.body) {

@@ -1,6 +1,15 @@
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
+export type VoiceLanguage = {
+  /** BCP 47 tag, e.g. "ta-IN". */
+  code: string;
+  /** Shown on the button; best in the language itself. */
+  label: string;
+};
+
 export type AskContext = {
+  /** The language being spoken: ask your model to reply in it. */
+  language: string;
   /** Aborted when the person stops or closes the voice agent: pass it to your request. */
   signal: AbortSignal;
   /** Optional: call with the reply so far to show it while it is still arriving. */
@@ -39,6 +48,9 @@ export const defaultLabels = {
   denied: 'Allow microphone and speech recognition access to use voice.',
   noSpeech: 'I did not hear anything. Try again.',
   failed: 'That did not work. Try again.',
+  language: 'Language',
+  noLanguage: 'This device cannot listen in that language yet.',
+  noVoice: 'No voice for this language on this device, so read the answer above.',
 };
 
 export type VoiceAgentLabels = typeof defaultLabels;

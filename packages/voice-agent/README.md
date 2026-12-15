@@ -40,7 +40,8 @@ backend or model, and reads the reply aloud. It has no knowledge of any one app.
 | Prop | Meaning |
 |---|---|
 | `onAsk(question, { signal, onPartial })` | Required. Returns the reply. Throw an `Error` to show its message. |
-| `language` | BCP 47 tag, default `en-US`. |
+| `language` | BCP 47 tag, default `en-US`. Also sent to `onAsk`, so your model can reply in it. |
+| `languages`, `onLanguageChange` | A list of `{ code, label }` shows a picker; store the chosen code and pass it back as `language`. |
 | `speak` | Read replies aloud, default `true`. |
 | `handsFree` | Listen again after each spoken reply, default `false`. |
 | `theme` | Colours: `accent`, `surface`, `text`, `muted`, `line`, `danger`. |
@@ -58,6 +59,8 @@ For your own design, use the `useVoiceAgent(options)` hook. It returns `state`
   in your privacy policy.
 - In browsers it needs `https://` or `localhost`. Some browsers, such as Firefox, have no
   speech recognition; the card then says voice is not available.
+- Which languages work depends on the device. It may need the language downloaded in the
+  system's speech settings; the card says when it cannot listen or speak in one.
 - Mount one voice agent per screen.
 
 ## Maintain

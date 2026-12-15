@@ -60,8 +60,8 @@ test('a spoken question is answered aloud, and a follow-up joins the same conver
   await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken))
     .toEqual(['You have one task today.', 'Nothing tomorrow.']);
   expect(api.calls.filter((c) => c.path === '/api/v1/assistant/chat').map((c) => c.body)).toEqual([
-    { message: 'what is due today', conversation_id: null },
-    { message: 'and tomorrow', conversation_id: 'v1' },
+    { message: 'what is due today', conversation_id: null, language: 'en-IN' },
+    { message: 'and tomorrow', conversation_id: 'v1', language: 'en-IN' },
   ]);
 
   await page.getByRole('button', { name: 'Close voice' }).click();
@@ -75,4 +75,20 @@ test('silence is explained and nothing is sent', async ({ page }) => {
   await page.getByRole('button', { name: 'Talk to your assistant' }).click();
   await expect(page.getByText('I did not hear anything. Try again.')).toBeVisible();
   expect(api.calls.filter((c) => c.path === '/api/v1/assistant/chat')).toEqual([]);
+});
+
+test('the chosen language is used and remembered', async ({ page }) => {
+  await fakeSpeech(page, ['', 'vanakkam']);
+  const api = await fakeApi(page, { 'POST /api/v1/assistant/chat': () => answer('வணக்கம்.') });
+  await page.goto('/weather');
+  await page.getByRole('button', { name: 'Talk to your assistant' }).click();
+  await page.getByRole('radio', { name: 'தமிழ்' }).click();
+  await page.getByRole('button', { name: 'Start talking' }).click();
+  await expect(page.getByText('வணக்கம்.')).toBeVisible();
+  expect(api.calls.filter((c) => c.path === '/api/v1/assistant/chat').map((c) => c.body))
+    .toEqual([{ message: 'vanakkam', conversation_id: null, language: 'ta-IN' }]);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Talk to your assistant' }).click();
+  await expect(page.getByRole('radio', { name: 'தமிழ்' })).toBeChecked();
 });

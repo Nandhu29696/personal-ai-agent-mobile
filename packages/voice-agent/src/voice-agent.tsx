@@ -2,17 +2,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { defaultLabels, defaultTheme, type VoiceAgentTheme } from './types';
+import { defaultLabels, defaultTheme, type VoiceAgentTheme, type VoiceLanguage } from './types';
 import { useVoiceAgent, type UseVoiceAgentOptions } from './use-voice-agent';
 
 export type VoiceAgentProps = UseVoiceAgentOptions & {
   theme?: Partial<VoiceAgentTheme>;
   /** Where the floating button goes, e.g. { right: 20, bottom: 90 }. */
   style?: StyleProp<ViewStyle>;
+  /** Two or more show a language picker. Keep the choice in `language`. */
+  languages?: VoiceLanguage[];
+  onLanguageChange?: (code: string) => void;
 };
 
 /** A floating microphone button that opens a small card: what you said, and the answer. */
-export function VoiceAgent({ theme, style, ...options }: VoiceAgentProps) {
+export function VoiceAgent({ theme, style, languages, onLanguageChange, ...options }: VoiceAgentProps) {
   const [open, setOpen] = useState(false);
   const voice = useVoiceAgent(options);
   const colors = { ...defaultTheme, ...theme };
@@ -47,10 +50,30 @@ export function VoiceAgent({ theme, style, ...options }: VoiceAgentProps) {
               <Ionicons name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
+          {!!languages && languages.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={labels.language}
+              contentContainerStyle={{ gap: 6 }}>
+              {languages.map((l) => {
+                const chosen = l.code === options.language;
+                return (
+                  <Pressable key={l.code} accessibilityRole="radio" aria-checked={chosen}
+                    onPress={() => {
+                      // A turn in the old language is dropped; tap the microphone to speak.
+                      voice.cancel();
+                      onLanguageChange?.(l.code);
+                    }}
+                    style={[styles.chip, { borderColor: chosen ? colors.accent : colors.line }, chosen && { backgroundColor: colors.accent }]}>
+                    <Text style={[styles.chipText, { color: chosen ? '#fff' : colors.text }]}>{l.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
           <ScrollView style={styles.body} contentContainerStyle={{ gap: 8 }}>
             {!!voice.transcript && <Text style={[styles.said, { color: colors.muted }]}>“{voice.transcript}”</Text>}
             {!!voice.reply && <Text style={[styles.reply, { color: colors.text }]}>{voice.reply}</Text>}
             {!!voice.error && <Text accessibilityRole="alert" style={[styles.reply, { color: colors.danger }]}>{voice.error}</Text>}
+            {!!voice.notice && <Text style={[styles.said, { color: colors.muted }]}>{voice.notice}</Text>}
           </ScrollView>
           <View style={styles.foot}>
             <Text accessibilityLiveRegion="polite" style={[styles.status, { color: colors.muted }]}>{status}</Text>
@@ -82,6 +105,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '700' },
   close: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   body: { maxHeight: 220 },
+  chip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 17, borderWidth: 1 },
+  chipText: { fontSize: 13 },
   said: { fontSize: 13, fontStyle: 'italic' },
   reply: { fontSize: 14, lineHeight: 20 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
