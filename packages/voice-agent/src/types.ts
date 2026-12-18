@@ -49,6 +49,8 @@ export const defaultLabels = {
   noSpeech: 'I did not hear anything. Try again.',
   failed: 'That did not work. Try again.',
   language: 'Language',
+  history: 'Earlier conversations',
+  back: 'Back to talking',
   noLanguage: 'This device cannot listen in that language yet.',
   noVoice: 'No voice for this language on this device, so read the answer above.',
 };

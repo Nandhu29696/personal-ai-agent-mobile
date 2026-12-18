@@ -16,7 +16,9 @@ import { API_BASE_URL } from './config';
 import { getPage, TASK_KEYS } from './queries';
 
 /** Tools that change the user's data, so pages showing it need fetching again. */
-const ACTION_TOOLS = new Set(['add_task', 'complete_task', 'log_health']);
+export const ACTION_TOOLS = new Set(['add_task', 'complete_task', 'log_health', 'update_weather_settings']);
+/** What to fetch again after the assistant changed something. */
+export const CHANGED_KEYS = [...TASK_KEYS, 'health', 'places', 'forecast', 'climate-watch'];
 
 export type ChatCard = { kind: string } & Record<string, unknown>;
 
@@ -32,7 +34,8 @@ export type ChatItem =
   | { id: string; role: 'assistant'; text: string; streaming?: boolean; error?: boolean; stopped?: boolean }
   | { id: string; role: 'tool'; name: string; status: 'running' | 'done' | 'error'; card?: ChatCard | null };
 
-export type Conversation = { id: string; title: string; updated_at: string };
+export type ConversationSource = 'chat' | 'voice';
+export type Conversation = { id: string; title: string; source: ConversationSource; updated_at: string };
 type StoredMessage = { id: string; role: 'user' | 'assistant' | 'tool'; content: string; tool_name: string | null; card: ChatCard | null };
 
 export class ChatError extends Error {
@@ -60,8 +63,9 @@ async function post(body: object, signal: AbortSignal, token: string | null) {
 
 /** Send one message and call onEvent for each event as it arrives. Throws ChatError. */
 export async function streamChat(message: string, conversationId: string | null,
-  onEvent: (e: ChatEvent) => void, signal: AbortSignal, language?: string): Promise<void> {
-  const body = { message, conversation_id: conversationId, ...(language ? { language } : {}) };
+  onEvent: (e: ChatEvent) => void, signal: AbortSignal, language?: string,
+  source: ConversationSource = 'chat'): Promise<void> {
+  const body = { message, conversation_id: conversationId, source, ...(language ? { language } : {}) };
   let res = await post(body, signal, accessToken());
   if (res.status === 401) res = await post(body, signal, await refreshAccessToken());
   if (!res.ok || !res.body) {
@@ -102,8 +106,23 @@ export async function streamChat(message: string, conversationId: string | null,
 
 // --- Saved conversations ---------------------------------------------------------------
 
-export const useConversations = (limit = 30) =>
-  useQuery({ queryKey: ['conversations', limit], queryFn: () => getPage<Conversation>(`/api/v1/assistant/conversations?limit=${limit}`) });
+/** Saved conversations, newest first; `source` keeps only typed or only spoken ones. */
+export const useConversations = (limit = 30, source?: ConversationSource) =>
+  useQuery({
+    queryKey: ['conversations', limit, source ?? 'all'],
+    queryFn: () => getPage<Conversation>(`/api/v1/assistant/conversations?limit=${limit}${source ? `&source=${source}` : ''}`),
+  });
+
+/** One saved conversation's questions and answers (tool cards left out). */
+export const useConversationText = (id: string | null) =>
+  useQuery({
+    queryKey: ['conversations', 'one', id],
+    enabled: !!id,
+    queryFn: async () => {
+      const { data } = await api.get<{ messages: StoredMessage[] }>(`/api/v1/assistant/conversations/${id}`);
+      return data.messages.filter((m) => m.role !== 'tool');
+    },
+  });
 
 export function useDeleteConversation() {
   const qc = useQueryClient();
@@ -251,7 +270,7 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
       abort.current = null;
       void qc.invalidateQueries({ queryKey: ['conversations'] });
       // The page behind the chat shows the change too, not only the chat.
-      if (acted) for (const k of [...TASK_KEYS, 'health']) void qc.invalidateQueries({ queryKey: [k] });
+      if (acted) for (const k of CHANGED_KEYS) void qc.invalidateQueries({ queryKey: [k] });
     }
   }, [busy, conversationId, qc, setConversation]);
 

@@ -82,9 +82,13 @@ function History({ current, onOpen, onDeleted }: {
       <PageTop paged={paged} />
       {paged.shown.map((c) => (
         <View key={c.id} style={[styles.historyRow, c.id === current && { backgroundColor: colors.accentSoft }]}>
-          <Pressable accessibilityRole="button" onPress={() => onOpen(c.id)} style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.historyTitle} numberOfLines={1}>{c.title || 'Conversation'}</Text>
-            <Text style={styles.historyDate}>{new Date(c.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
+          <Pressable accessibilityRole="button" onPress={() => onOpen(c.id)} style={{ flex: 1, gap: 2 }}
+            accessibilityLabel={`${c.source === 'voice' ? 'Spoken: ' : ''}${c.title || 'Conversation'}`}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {c.source === 'voice' && <Ionicons name="mic-outline" size={14} color={colors.accentDark} />}
+              <Text style={[styles.historyTitle, { flex: 1 }]} numberOfLines={1}>{c.title || 'Conversation'}</Text>
+            </View>
+            <Text style={styles.historyDate}>{c.source === 'voice' ? 'Voice · ' : ''}{new Date(c.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Delete “${c.title}”`} hitSlop={8}
             onPress={() => confirmAction('Delete this conversation?', c.title || 'Conversation', 'Delete',
@@ -225,7 +229,7 @@ export function ChatView({ conversationId = null, onConversation, pending, onPen
           </Pressable>
         )}
       </View>
-      <Text style={styles.note}>Answers come from your own data. It can add and finish tasks and log health; anything else stays on its page.</Text>
+      <Text style={styles.note}>Answers come from your own data. It can add and finish tasks, log health and change weather places and alerts; anything else stays on its page.</Text>
     </View>
   );
 }

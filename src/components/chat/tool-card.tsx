@@ -13,6 +13,7 @@ const WORKING: Record<string, string> = {
   get_news: 'Reading the news', get_trips: 'Checking your trips', get_health_today: 'Checking today’s health log',
   get_pending_approvals: 'Checking what needs your OK', log_health: 'Logging it',
   add_task: 'Adding the task', complete_task: 'Marking it done', search_documents: 'Searching your documents',
+  update_weather_settings: 'Changing your weather settings',
 };
 
 // Which agent each card belongs to (its colour and icon) and where tapping it goes.
@@ -21,6 +22,7 @@ const KINDS: Record<string, { agent: AgentKey; title: string; href: Href; icon?:
   agenda: { agent: 'task', title: 'Your day', href: '/calendar' },
   reminders: { agent: 'task', title: 'Reminders', href: '/tasks' },
   weather: { agent: 'weather', title: 'Weather', href: '/weather' },
+  places: { agent: 'weather', title: 'Weather places', href: '/weather' },
   email: { agent: 'email', title: 'Email', href: '/email' },
   news: { agent: 'news', title: 'News', href: '/news' },
   trips: { agent: 'travel', title: 'Trips', href: '/travel' },
@@ -51,6 +53,9 @@ function lines(card: ChatCard): { lines: Line[]; more?: number; empty: string } 
     case 'weather':
       return { lines: [{ text: `${Math.round(Number(card.temperature))}° · ${str(card.summary)}`, sub: str(card.label) },
         ...(Array.isArray(card.warnings) ? card.warnings : []).map((w) => ({ text: str(w) }))], empty: '' };
+    case 'places':
+      return { lines: list(card.items).map((p) => ({ text: str(p.title),
+        sub: [p.main ? 'Main' : '', p.alerts ? 'Alerts on' : 'Alerts off'].filter(Boolean).join(' · ') })), empty: '' };
     case 'email':
       return { lines: list(card.items).map((m) => ({ text: str(m.subject) || '(no subject)', sub: str(m.from) })), empty: 'No emails here.' };
     case 'news':
