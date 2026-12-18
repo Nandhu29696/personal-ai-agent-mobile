@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { defaultLabels, defaultTheme, type VoiceAgentTheme, type VoiceLanguage } from './types';
@@ -12,18 +12,26 @@ export type VoiceAgentProps = UseVoiceAgentOptions & {
   /** Two or more show a language picker. Keep the choice in `language`. */
   languages?: VoiceLanguage[];
   onLanguageChange?: (code: string) => void;
+  /**
+   * Optional: earlier conversations. When given, a clock button in the card shows what this
+   * returns in place of the current turn; call `back` to return to talking.
+   */
+  renderHistory?: (back: () => void) => ReactNode;
 };
 
 /** A floating microphone button that opens a small card: what you said, and the answer. */
-export function VoiceAgent({ theme, style, languages, onLanguageChange, ...options }: VoiceAgentProps) {
+export function VoiceAgent({ theme, style, languages, onLanguageChange, renderHistory, ...options }: VoiceAgentProps) {
   const [open, setOpen] = useState(false);
+  const [history, setHistory] = useState(false);
   const voice = useVoiceAgent(options);
   const colors = { ...defaultTheme, ...theme };
   const labels = { ...defaultLabels, ...options.labels };
   const busy = voice.state !== 'idle';
+  const back = () => setHistory(false);
 
   const close = () => {
     voice.cancel();
+    setHistory(false);
     setOpen(false);
   };
   const openAndListen = () => {
@@ -31,6 +39,7 @@ export function VoiceAgent({ theme, style, languages, onLanguageChange, ...optio
     void voice.start();
   };
   const main = () => {
+    setHistory(false);
     if (voice.state === 'listening') voice.finish();
     else if (busy) voice.cancel();
     else void voice.start();
@@ -45,11 +54,22 @@ export function VoiceAgent({ theme, style, languages, onLanguageChange, ...optio
       {open && (
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           <View style={styles.head}>
-            <Text style={[styles.title, { color: colors.text }]}>{labels.title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={labels.close} onPress={close} style={styles.close}>
-              <Ionicons name="close" size={20} color={colors.text} />
-            </Pressable>
+            <Text style={[styles.title, { color: colors.text }]}>{history ? labels.history : labels.title}</Text>
+            <View style={styles.headActions}>
+              {!!renderHistory && (
+                <Pressable accessibilityRole="button" accessibilityLabel={history ? labels.back : labels.history}
+                  onPress={() => setHistory((v) => !v)} style={styles.close}>
+                  <Ionicons name={history ? 'mic-outline' : 'time-outline'} size={20} color={colors.text} />
+                </Pressable>
+              )}
+              <Pressable accessibilityRole="button" accessibilityLabel={labels.close} onPress={close} style={styles.close}>
+                <Ionicons name="close" size={20} color={colors.text} />
+              </Pressable>
+            </View>
           </View>
+          {history && renderHistory ? (
+            <View style={styles.history}>{renderHistory(back)}</View>
+          ) : <>
           {!!languages && languages.length > 1 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={labels.language}
               contentContainerStyle={{ gap: 6 }}>
@@ -83,6 +103,7 @@ export function VoiceAgent({ theme, style, languages, onLanguageChange, ...optio
               <Ionicons name={busy ? 'stop' : 'mic'} size={20} color="#fff" />
             </Pressable>
           </View>
+          </>}
         </View>
       )}
       {!open && (
@@ -104,6 +125,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 15, fontWeight: '700' },
   close: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  headActions: { flexDirection: 'row', alignItems: 'center' },
+  history: { maxHeight: 320 },
   body: { maxHeight: 220 },
   chip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 17, borderWidth: 1 },
   chipText: { fontSize: 13 },
