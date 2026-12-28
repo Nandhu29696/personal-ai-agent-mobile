@@ -60,8 +60,8 @@ test('a spoken question is answered aloud, and a follow-up joins the same conver
   await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken))
     .toEqual(['You have one task today.', 'Nothing tomorrow.']);
   expect(api.calls.filter((c) => c.path === '/api/v1/assistant/chat').map((c) => c.body)).toEqual([
-    { message: 'what is due today', conversation_id: null, language: 'en-IN' },
-    { message: 'and tomorrow', conversation_id: 'v1', language: 'en-IN' },
+    { message: 'what is due today', conversation_id: null, language: 'en-IN', source: 'voice' },
+    { message: 'and tomorrow', conversation_id: 'v1', language: 'en-IN', source: 'voice' },
   ]);
 
   await page.getByRole('button', { name: 'Close voice' }).click();
@@ -86,7 +86,7 @@ test('the chosen language is used and remembered', async ({ page }) => {
   await page.getByRole('button', { name: 'Start talking' }).click();
   await expect(page.getByText('வணக்கம்.')).toBeVisible();
   expect(api.calls.filter((c) => c.path === '/api/v1/assistant/chat').map((c) => c.body))
-    .toEqual([{ message: 'vanakkam', conversation_id: null, language: 'ta-IN' }]);
+    .toEqual([{ message: 'vanakkam', conversation_id: null, language: 'ta-IN', source: 'voice' }]);
 
   await page.reload();
   await page.getByRole('button', { name: 'Talk to your assistant' }).click();

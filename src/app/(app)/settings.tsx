@@ -451,7 +451,14 @@ function SettingsSections() {
   } else if (section === 'connections') {
     body = integrations.isLoading ? <ActivityIndicator color={colors.accent} />
       : integrations.isError ? <Text style={styles.error}>{errorMessage(integrations.error)}</Text>
-      : <ConnectionsList items={integrations.data ?? []} ownerEmail={user?.email ?? null} wide />;
+      : (
+        <>
+          <Card>
+            <LinkRow last icon="apps-outline" title="All connected apps" note="Every app, its status and what it may do" onPress={go('/connected-apps')} />
+          </Card>
+          <ConnectionsList items={integrations.data ?? []} ownerEmail={user?.email ?? null} wide />
+        </>
+      );
   } else if (section === 'assistant') {
     body = (
       <Card>

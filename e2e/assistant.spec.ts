@@ -49,8 +49,8 @@ test('a question from the top bar streams into the panel, and the chat continues
   await panel.getByLabel('Message the assistant').press('Enter');
   await expect(panel.getByText('You said hello earlier.')).toBeVisible();
   expect(chatBodies(api)).toEqual([
-    { message: 'What’s due today?', conversation_id: null },
-    { message: 'What did I say?', conversation_id: 'c1' },
+    { message: 'What’s due today?', conversation_id: null, source: 'chat' },
+    { message: 'What did I say?', conversation_id: 'c1', source: 'chat' },
   ]);
 
   await page.keyboard.press('Escape');
@@ -203,7 +203,7 @@ test('a question asked while the last conversation is still loading isn’t lost
   await page.waitForTimeout(1800);  // the slow load has landed: still there
   await expect(panel.getByText('Will it rain?')).toBeVisible();
   await expect(panel.getByText('You said hello earlier.')).toBeVisible();
-  expect(chatBodies(api).at(-1)).toEqual({ message: 'Will it rain?', conversation_id: 'c1' });
+  expect(chatBodies(api).at(-1)).toEqual({ message: 'Will it rain?', conversation_id: 'c1', source: 'chat' });
 });
 
 test('deleting the open conversation starts a new one', async ({ page }) => {
@@ -232,7 +232,7 @@ test('deleting the open conversation starts a new one', async ({ page }) => {
   await page.getByLabel('Message the assistant').fill('Hello');
   await page.getByLabel('Message the assistant').press('Enter');
   await expect(page.getByText('You have one task today: call Sam.')).toBeVisible();
-  expect(chatBodies(api).at(-1)).toEqual({ message: 'Hello', conversation_id: null });
+  expect(chatBodies(api).at(-1)).toEqual({ message: 'Hello', conversation_id: null, source: 'chat' });
 });
 
 // A link like /assistant?q=… can be made by anyone. Sent as-is it would speak, and act, for
@@ -247,7 +247,7 @@ test('a question in a link is filled in, not sent', async ({ page }) => {
 
   await box.press('Enter');
   await expect(page.getByText('You have one task today: call Sam.')).toBeVisible();
-  expect(chatBodies(api)).toEqual([{ message: 'Mark my "pay rent" task done', conversation_id: null }]);
+  expect(chatBodies(api)).toEqual([{ message: 'Mark my "pay rent" task done', conversation_id: null, source: 'chat' }]);
 });
 
 test('closing the panel while it answers doesn’t cut the answer off', async ({ page }, testInfo) => {

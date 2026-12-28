@@ -2,9 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/ui';
+import { errorMessage } from '@/core/api';
 import type { ChatCard } from '@/core/chat';
 import { openLink } from '@/core/links';
+import { useApprovals, useDecide, type Approval } from '@/core/queries';
 import { AGENTS, colors, radius, type AgentKey } from '@/core/theme';
+import { useOneAtATime } from '@/core/use-one-at-a-time';
 
 /** What the assistant is doing while a tool runs, in plain words. */
 const WORKING: Record<string, string> = {
@@ -13,7 +17,7 @@ const WORKING: Record<string, string> = {
   get_news: 'Reading the news', get_trips: 'Checking your trips', get_health_today: 'Checking today’s health log',
   get_pending_approvals: 'Checking what needs your OK', log_health: 'Logging it',
   add_task: 'Adding the task', complete_task: 'Marking it done', search_documents: 'Searching your documents',
-  update_weather_settings: 'Changing your weather settings',
+  update_weather_settings: 'Changing your weather settings', set_reminder: 'Preparing the reminder',
 };
 
 // Which agent each card belongs to (its colour and icon) and where tapping it goes.
@@ -88,8 +92,49 @@ export function ToolStep({ name, status, card }: { name: string; status: 'runnin
       </View>
     );
   }
+  if (card?.kind === 'approval' && card.approval) return <ChatApproval shown={card.approval as Approval} />;
   if (!card || !(card.kind in KINDS)) return null;  // errors are explained in the answer
   return <ToolCard card={card} />;
+}
+
+/**
+ * Something the assistant prepared that needs the user's OK (a reminder, for now). Nothing has
+ * happened yet. The buttons decide on the approval's current version from the Approvals list,
+ * so a card in an old conversation can't approve something that has since changed.
+ */
+export function ChatApproval({ shown }: { shown: Approval }) {
+  const approvals = useApprovals();
+  const decide = useOneAtATime(useDecide());
+  const live = approvals.data?.find((a) => a.id === shown.id);
+  const agent = AGENTS[(shown.agent in AGENTS ? shown.agent : 'notification') as AgentKey];
+  const gone = approvals.isSuccess && !live;
+  return (
+    <View style={[styles.card, { borderColor: gone ? colors.line : agent.color }]} accessibilityLabel="Waiting for your OK">
+      <View style={styles.head}>
+        <View style={[styles.icon, { backgroundColor: agent.soft }]}>
+          <Ionicons name={gone ? 'checkmark-done-outline' : 'shield-checkmark-outline'} size={14} color={agent.color} />
+        </View>
+        <Text style={styles.title}>{gone ? 'No longer waiting' : 'Waiting for your OK'}</Text>
+      </View>
+      <Text style={styles.rowText}>{(live ?? shown).summary}</Text>
+      {gone ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push('/approvals')}>
+          <Text style={styles.rowSub}>Decided or expired. See Approvals ›</Text>
+        </Pressable>
+      ) : (
+        <>
+          <Text style={styles.rowSub}>Nothing happens until you approve.</Text>
+          {decide.isError && <Text style={[styles.rowSub, { color: colors.danger }]}>{errorMessage(decide.error)}</Text>}
+          <View style={styles.actions}>
+            <Button label="Approve" disabled={!live || decide.isPending}
+              onPress={() => live && decide.mutate({ approval: live, decision: 'approve' })} />
+            <Button label="Reject" variant="secondary" disabled={!live || decide.isPending}
+              onPress={() => live && decide.mutate({ approval: live, decision: 'reject' })} />
+          </View>
+        </>
+      )}
+    </View>
+  );
 }
 
 export function ToolCard({ card }: { card: ChatCard }) {
@@ -131,4 +176,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   rowText: { flex: 1, fontSize: 13, color: colors.body },
   rowSub: { fontSize: 11, color: colors.muted },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
 });

@@ -148,6 +148,22 @@ export function useCalendarSettings() {
 export const useApprovals = () =>
   useQuery({ queryKey: ['approvals'], queryFn: () => get<Approval[]>('/api/v1/approvals') });
 
+/** Every outside app the agents can link to, its status and what it may do. */
+export type Connector = {
+  key: string;
+  name: string;
+  category: 'mail' | 'calendar' | 'messaging';
+  agent: string;
+  provider: string;
+  status: 'not_configured' | 'not_connected' | 'active' | 'needs_reauth' | 'paused';
+  account: string | null;
+  can: string[];
+  actions: string[];
+};
+
+export const useConnectors = () =>
+  useQuery({ queryKey: ['connectors'], queryFn: () => get<Connector[]>('/api/v1/connectors') });
+
 export const useReminders = () =>
   useQuery({ queryKey: ['reminders'], queryFn: () => get<Reminder[]>('/api/v1/reminders'), refetchInterval: 60_000 });
 
