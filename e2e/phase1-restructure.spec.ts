@@ -43,25 +43,39 @@ test('a reminder from the chat waits for approval on its card', async ({ page })
   expect(approve?.body).toEqual({ payload_hash: 'h1' });
 });
 
-test('connected apps lists every app with its status', async ({ page }) => {
+const app = (over: Record<string, unknown>) => ({
+  provider: 'google', account: null, actions: [], icon: 'apps-outline', live: true, setup: [], cost: 'Free', docs: '', ...over,
+});
+
+test('connected apps lists every app with its status, and what is coming', async ({ page }) => {
   await fakeApi(page, {
     'GET /api/v1/connectors': () => [
-      { key: 'gmail', name: 'Gmail', category: 'mail', agent: 'email', provider: 'google', status: 'active',
-        account: 'me@example.com', can: ['Read and sort your inbox'], actions: ['email.draft.save'] },
-      { key: 'outlook', name: 'Outlook', category: 'mail', agent: 'email', provider: 'microsoft', status: 'not_configured',
-        account: null, can: ['Read and sort your inbox'], actions: [] },
-      { key: 'whatsapp', name: 'WhatsApp', category: 'messaging', agent: 'notification', provider: 'meta', status: 'paused',
-        account: '+44 •••• 0123', can: ['Reply STOP or START to turn alerts off or on'], actions: [] },
+      app({ key: 'gmail', name: 'Gmail', category: 'mail', agent: 'email', status: 'active', icon: 'logo-google',
+        account: 'me@example.com', can: ['Read and sort your inbox'], actions: ['email.draft.save'] }),
+      app({ key: 'outlook', name: 'Outlook', category: 'mail', agent: 'email', status: 'not_configured', icon: 'logo-microsoft',
+        can: ['Read and sort your inbox'], setup: ['Microsoft Entra app (MICROSOFT_CLIENT_ID and secret)'] }),
+      app({ key: 'whatsapp', name: 'WhatsApp', category: 'messaging', agent: 'notification', status: 'paused', icon: 'logo-whatsapp',
+        account: '+44 •••• 0123', can: ['Reply STOP or START to turn alerts off or on'] }),
+      app({ key: 'telegram', name: 'Telegram', category: 'messaging', agent: 'assistant', status: 'coming_soon', live: false,
+        icon: 'paper-plane-outline', can: ['Chat with the assistant from Telegram'], setup: ['A bot token from @BotFather'],
+        docs: 'https://core.telegram.org/bots/api' }),
+      app({ key: 'swiggy', name: 'Swiggy', category: 'food', agent: 'assistant', status: 'coming_soon', live: false,
+        icon: 'not-a-real-icon', can: ['Find food'], setup: ['Access to Swiggy’s MCP server'], cost: 'Free to build' }),
     ],
   });
   await page.goto('/connected-apps');
+  await expect(page.getByText('3 working now, 2 coming soon.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Food and groceries', { exact: true })).toBeVisible();
   await expect(page.getByText('Gmail', { exact: true })).toBeVisible();
   await expect(page.getByText('Connected', { exact: true })).toBeVisible();
   await expect(page.getByText('Not set up on this server')).toBeVisible();
   await expect(page.getByText('Paused', { exact: true })).toBeVisible();
-  await expect(page.getByText('• Reply STOP or START to turn alerts off or on')).toBeVisible();
-  // Not set up on the server: nothing to press.
-  await expect(page.getByRole('button', { name: /Outlook/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Connect WhatsApp' }).click();
+  await expect(page.getByText('Coming soon', { exact: true })).toHaveCount(2);
+  await expect(page.getByLabel('What Outlook needs')).toContainText('MICROSOFT_CLIENT_ID');
+  await expect(page.getByLabel('What Telegram needs')).toContainText('A bot token from @BotFather');
+  await expect(page.getByRole('link', { name: 'Telegram developer docs' })).toBeVisible();
+  // Not built yet, or not set up on the server: nothing to press.
+  await expect(page.getByRole('button', { name: /Telegram|Swiggy|Outlook/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Manage WhatsApp' }).click();
   await expect(page).toHaveURL(/\/alerts$/);
 });

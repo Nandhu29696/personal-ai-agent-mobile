@@ -152,13 +152,21 @@ export const useApprovals = () =>
 export type Connector = {
   key: string;
   name: string;
-  category: 'mail' | 'calendar' | 'messaging';
+  category: 'mail' | 'calendar' | 'messaging' | 'alerts' | 'tasks' | 'files' | 'media' | 'food' | 'maps';
   agent: string;
   provider: string;
-  status: 'not_configured' | 'not_connected' | 'active' | 'needs_reauth' | 'paused';
+  status: 'not_configured' | 'not_connected' | 'active' | 'needs_reauth' | 'paused' | 'coming_soon';
   account: string | null;
   can: string[];
   actions: string[];
+  /** An Ionicons name: the app's logo where there is one. */
+  icon: string;
+  /** False: listed to show what's planned; it can't be connected yet. */
+  live: boolean;
+  /** What a server admin has to set up, in plain words. */
+  setup: string[];
+  cost: string;
+  docs: string;
 };
 
 export const useConnectors = () =>
